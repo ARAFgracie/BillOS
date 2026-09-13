@@ -163,45 +163,36 @@ html[data-theme="ash"] .search{
 }
 
 /* ============================================================
-   Shared "bill printer" loading animation
-   Added purely via ::before/::after on the existing .loading class,
-   so it works on every page automatically — no page's own local
-   .loading{...} rule defines these pseudo-elements, so there's no
+   Shared loading animation (3-bar equalizer)
+   Added purely via ::before on the existing .loading class, so it
+   works on every page automatically — no page's own local
+   .loading{...} rule defines this pseudo-element, so there's no
    cascade-order conflict (the same class of bug that caused the
    sidebar overlap earlier in this project).
+   Uses the site's brand color (var(--blue)) instead of black so it
+   matches whichever theme (White/Dark/Ash) is active.
    ============================================================ */
 .loading::before{
   content:'';
   display:block;
-  width:64px; height:28px;
-  margin:0 auto 0;
-  background:linear-gradient(180deg, var(--blue), #16A34A);
-  border-radius:8px 8px 3px 3px;
-  box-shadow:0 4px 10px rgba(0,0,0,0.18);
+  width:45px;
+  aspect-ratio:.75;
+  margin:0 auto 20px;
+  --c: no-repeat linear-gradient(var(--blue) 0 0);
+  background:
+    var(--c) 0%   50%,
+    var(--c) 50%  50%,
+    var(--c) 100% 50%;
+  animation:l7 1s infinite linear alternate;
 }
-.loading::after{
-  content:'';
-  display:block;
-  width:44px; height:30px;
-  margin:-2px auto 20px;
-  background-color:#fff;
-  background-image:repeating-linear-gradient(to bottom, rgba(0,0,0,0.14) 0 2px, transparent 2px 8px);
-  background-position:5px 6px;
-  background-size:34px 18px;
-  background-repeat:no-repeat;
-  border:1px solid rgba(0,0,0,0.08);
-  border-radius:0 0 5px 5px;
-  box-shadow:0 6px 14px rgba(0,0,0,0.15);
-  transform-origin:top center;
-  animation:billFeed 2s ease-in-out infinite;
-}
-@keyframes billFeed{
-  0%{ transform:translateY(-24px) scaleY(0.15); opacity:0; }
-  20%{ opacity:1; }
-  55%{ transform:translateY(0) scaleY(1); opacity:1; }
-  85%{ transform:translateY(0) scaleY(1); opacity:1; }
-  100%{ transform:translateY(10px) scaleY(1); opacity:0; }
+@keyframes l7{
+  0%  {background-size:20% 50% ,20% 50% ,20% 50% }
+  20% {background-size:20% 20% ,20% 50% ,20% 50% }
+  40% {background-size:20% 100%,20% 20% ,20% 50% }
+  60% {background-size:20% 50% ,20% 100%,20% 20% }
+  80% {background-size:20% 50% ,20% 50% ,20% 100%}
+  100%{background-size:20% 50% ,20% 50% ,20% 50% }
 }
 @media (prefers-reduced-motion: reduce){
-  .loading::after{ animation:none; }
+  .loading::before{ animation:none; }
 }
