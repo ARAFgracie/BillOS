@@ -114,8 +114,19 @@
     const { data: { session } } = await sb.auth.getSession();
     if (!session) { window.location.href = 'index.html'; return; }
 
+    // Require having actually gone through the Career tab's login form
+    // in THIS browser tab this session — not just any authenticated
+    // session (e.g. a shop-owner tab where someone typed career.html
+    // straight into the address bar). sessionStorage doesn't carry
+    // over to a fresh tab/window, so this can't be bypassed that way.
+    if (sessionStorage.getItem('billos-career-verified') !== 'true') {
+      window.location.href = 'index.html';
+      return;
+    }
+
     const { data: adminRow } = await sb.from('platform_admins').select('*').eq('id', session.user.id).maybeSingle();
     if (!adminRow) {
+      sessionStorage.removeItem('billos-career-verified');
       document.getElementById('loading').style.display = 'none';
       document.getElementById('no-access').style.display = 'block';
       return;
@@ -191,6 +202,7 @@
   }
 
   document.getElementById('logout-btn').addEventListener('click', async () => {
+    sessionStorage.removeItem('billos-career-verified');
     await sb.auth.signOut();
     window.location.href = 'index.html';
   });

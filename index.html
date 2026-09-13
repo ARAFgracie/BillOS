@@ -244,13 +244,13 @@
   const { createClient } = supabase;
   const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-  // If already logged in, skip the login form — platform admins go to
-  // the company dashboard, everyone else goes to their shop dashboard.
+  // If already logged in, skip the login form and go to the regular
+  // shop dashboard. Career Mode is intentionally NOT auto-entered here
+  // even for admin accounts — it always requires going through the
+  // Career tab's own form (see career.html for why).
   (async () => {
     const { data: { session } } = await sb.auth.getSession();
-    if (!session) return;
-    const { data: adminRow } = await sb.from('platform_admins').select('id').eq('id', session.user.id).maybeSingle();
-    window.location.href = adminRow ? 'career.html' : 'dashboard.html';
+    if (session) window.location.href = 'dashboard.html';
   })();
 
   // ---- Tab switching ----
@@ -328,6 +328,12 @@
       showMsg(msg, 'This account is not authorized for Career Mode.', 'error');
       return;
     }
+
+    // This flag is what career.html actually checks — proves this
+    // specific browser tab went through the Career form deliberately,
+    // rather than just having ANY logged-in session (even an admin's
+    // regular shop-owner session) and typing career.html in the URL.
+    sessionStorage.setItem('billos-career-verified', 'true');
 
     btn.disabled = false; btn.textContent = 'Company Log In';
     showMsg(msg, 'Welcome back — redirecting...', 'success');
