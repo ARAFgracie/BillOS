@@ -171,7 +171,20 @@ html[data-theme="ash"] .search{
    sidebar overlap earlier in this project).
    Uses the site's brand color (var(--blue)) instead of black so it
    matches whichever theme (White/Dark/Ash) is active.
+
+   NOTE: centering uses "html .loading" (extra element for higher
+   specificity) rather than plain ".loading", because every page
+   still has its own local .loading{...} rule that loads AFTER this
+   file — same specificity would let that later rule silently win
+   and undo the centering, exactly like the earlier sidebar bug.
    ============================================================ */
+html .loading{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  min-height:100vh;
+}
 .loading::before{
   content:'';
   display:block;
