@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BillOS — Barcode Print</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/JsBarcode/3.11.5/JsBarcode.all.min.js"></script>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="layout.css">
+<script src="layout.js" defer></script>
+<style>
+  *{box-sizing:border-box;}
+  body{ margin:0; min-height:100vh; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; padding:14px 20px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.75), rgba(255,255,255,0.45));
+    backdrop-filter:blur(20px) saturate(150%); -webkit-backdrop-filter:blur(20px) saturate(150%);
+    border-bottom:1px solid rgba(255,255,255,0.6);
+  }
+  html[data-theme="dark"] .topbar, html[data-theme="ash"] .topbar{ background:var(--card); }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .logo{ width:38px; height:38px; background:linear-gradient(135deg, var(--blue), #34D399); border-radius:11px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:17px; }
+  .brand-name{ font-size:18px; font-weight:800; }
+  .back-link{ font-size:13px; color:var(--blue); font-weight:700; text-decoration:none; }
+  .content{ padding:20px 24px 60px; max-width:700px; margin:0 auto; }
+  .page-head{ margin-bottom:18px; }
+  .page-head h1{ font-size:22px; margin:0; }
+  .section-card{ border-radius:18px; padding:18px; margin-bottom:18px; }
+  .section-title{ font-size:14.5px; font-weight:800; margin-bottom:12px; }
+  label{ display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:5px; text-transform:uppercase; }
+  input{ width:100%; padding:11px 13px; border-radius:10px; border:1px solid var(--border); background:rgba(127,127,127,0.05); color:var(--ink); font-size:14px; outline:none; }
+  input:focus{ border-color:var(--blue); }
+  .product-search-wrap{ position:relative; }
+  .search-dropdown{ position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:20; background:var(--card); border:1px solid var(--border); border-radius:12px; max-height:260px; overflow-y:auto; box-shadow:0 12px 32px rgba(0,0,0,0.15); }
+  .search-dropdown-item{ padding:10px 13px; cursor:pointer; border-bottom:1px solid var(--border); font-size:13.5px; }
+  .search-dropdown-item:last-child{ border-bottom:none; }
+  .search-dropdown-item:hover, .search-dropdown-item.kbd-focused{ background:rgba(34,197,94,0.1); }
+  .search-dropdown-item .sd-name{ font-weight:700; }
+  .search-dropdown-item .sd-meta{ font-size:11px; color:var(--muted); }
+
+  .label-preview{ display:none; text-align:center; padding:24px 10px; border:1px dashed var(--border); border-radius:14px; background:#fff; }
+  .label-preview.show{ display:block; }
+  .label-preview .lp-name{ font-weight:800; font-size:14px; color:#111; margin-bottom:2px; }
+  .label-preview .lp-price{ font-size:12.5px; color:#333; margin-bottom:10px; }
+  .qty-row{ display:flex; align-items:center; gap:10px; margin-top:16px; }
+  .qty-row label{ margin:0; }
+  .qty-row input{ width:80px; }
+  .print-btn{
+    width:100%; padding:13px 0; border:none; border-radius:14px; color:#fff;
+    font-weight:800; font-size:15px; cursor:pointer; margin-top:16px;
+    background:linear-gradient(135deg, var(--blue), #22C55E);
+  }
+  .print-btn:disabled{ opacity:0.5; cursor:not-allowed; }
+
+  #print-area{ display:none; }
+  @media print{
+    body *{ visibility:hidden; }
+    #print-area, #print-area *{ visibility:visible; }
+    #print-area{ display:block; position:absolute; top:0; left:0; width:100%; }
+    .print-label{
+      display:inline-block; width:32%; margin:4px 0.5%; text-align:center;
+      page-break-inside:avoid; vertical-align:top;
+    }
+    .print-label .pl-name{ font-size:11px; font-weight:700; margin-bottom:1px; }
+    .print-label .pl-price{ font-size:10px; margin-bottom:3px; }
+  }
+
+  .loading, .no-access{ text-align:center; padding:60px 20px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<div id="loading" class="loading">Loading BillOS...</div>
+
+<div id="app" style="display:none;">
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">B</div>
+      <div class="brand-name">BillOS</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <a href="inventory.html" class="back-link">← Inventory</a>
+      <div class="theme-switcher">
+        <div class="theme-toggle glass" id="theme-toggle" onclick="toggleThemeMenu()">🎨</div>
+        <div class="theme-menu glass" id="theme-menu"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="page-head"><h1>🏷️ Barcode Print</h1></div>
+
+    <div class="section-card glass">
+      <div class="section-title">Find a Product</div>
+      <div class="product-search-wrap">
+        <input type="text" id="search-input" placeholder="Search by name or code...">
+        <div class="search-dropdown" id="search-dropdown" style="display:none;"></div>
+      </div>
+
+      <div class="label-preview" id="label-preview">
+        <div class="lp-name" id="lp-name"></div>
+        <div class="lp-price" id="lp-price"></div>
+        <svg id="barcode-svg"></svg>
+      </div>
+
+      <div class="qty-row" id="qty-row" style="display:none;">
+        <label>Copies</label>
+        <input type="number" id="qty-input" value="12" min="1" max="60">
+      </div>
+
+      <button type="button" class="print-btn" id="print-btn" disabled>Print Labels</button>
+    </div>
+  </div>
+</div>
+
+<div id="no-access" class="no-access" style="display:none;">Only Owners and Authority can print barcodes.</div>
+
+<!-- Hidden print sheet, populated right before printing -->
+<div id="print-area"></div>
+
+<script>
+  const SUPABASE_URL = "https://ektdcnvraluuwxmqhjvj.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_yTDG8ujXgVE81BNAvPvZlw_tlbfKNTm";
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window.sb = sb;
+
+  let profile = null;
+  let products = [];
+  let pickedProduct = null;
+
+  async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { window.location.href = 'index.html'; return; }
+
+    const { data: p, error } = await sb.from('profiles').select('id, full_name, role, shop_id').eq('id', session.user.id).single();
+    if (error || !p) { document.getElementById('loading').textContent = 'Could not load your profile.'; return; }
+    profile = p;
+
+    if (profile.role === 'sales_executive') {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('no-access').style.display = 'block';
+      return;
+    }
+
+    await loadProducts();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+
+    wireSearch();
+  }
+
+  async function loadProducts() {
+    const { data } = await sb.from('products').select('*').eq('shop_id', profile.shop_id).order('name');
+    products = data || [];
+  }
+
+  function wireSearch() {
+    const input = document.getElementById('search-input');
+    const dropdown = document.getElementById('search-dropdown');
+    let ddFocus = -1;
+    let ddResults = [];
+
+    function render() {
+      const q = input.value.trim().toLowerCase();
+      ddResults = !q ? [] : products.filter(p => (p.name || '').toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q)).slice(0, 8);
+      if (!ddResults.length) { dropdown.style.display = 'none'; return; }
+      dropdown.innerHTML = ddResults.map((p, i) => `
+        <div class="search-dropdown-item${i === ddFocus ? ' kbd-focused' : ''}" data-idx="${i}">
+          <div class="sd-name">${p.name}</div>
+          <div class="sd-meta">#${p.code || '—'} · ${p.barcode || 'no barcode'}</div>
+        </div>
+      `).join('');
+      dropdown.style.display = 'block';
+      dropdown.querySelectorAll('.search-dropdown-item').forEach(el => {
+        el.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          pickProduct(ddResults[+el.dataset.idx]);
+          dropdown.style.display = 'none';
+        });
+      });
+    }
+
+    input.addEventListener('input', () => { ddFocus = -1; render(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (ddResults.length) { ddFocus = (ddFocus + 1) % ddResults.length; render(); } }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (ddResults.length) { ddFocus = (ddFocus - 1 + ddResults.length) % ddResults.length; render(); } }
+      else if (e.key === 'Enter') { e.preventDefault(); if (ddFocus >= 0 && ddResults[ddFocus]) { pickProduct(ddResults[ddFocus]); dropdown.style.display = 'none'; } }
+      else if (e.key === 'Escape') { dropdown.style.display = 'none'; }
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.product-search-wrap')) dropdown.style.display = 'none';
+    });
+  }
+
+  function pickProduct(p) {
+    pickedProduct = p;
+    document.getElementById('search-input').value = p.name;
+
+    if (!p.barcode) {
+      document.getElementById('label-preview').classList.remove('show');
+      document.getElementById('qty-row').style.display = 'none';
+      document.getElementById('print-btn').disabled = true;
+      alert('This product has no barcode set yet. Add one from Edit Product first.');
+      return;
+    }
+
+    document.getElementById('lp-name').textContent = p.name;
+    document.getElementById('lp-price').textContent = '৳' + p.price;
+    JsBarcode('#barcode-svg', p.barcode, { format: 'CODE128', width: 2, height: 50, displayValue: true, fontSize: 13, margin: 4 });
+    document.getElementById('label-preview').classList.add('show');
+    document.getElementById('qty-row').style.display = 'flex';
+    document.getElementById('print-btn').disabled = false;
+  }
+
+  document.getElementById('print-btn').addEventListener('click', () => {
+    if (!pickedProduct) return;
+    const copies = Math.max(1, Math.min(60, parseInt(document.getElementById('qty-input').value, 10) || 1));
+
+    const printArea = document.getElementById('print-area');
+    printArea.innerHTML = Array.from({ length: copies }).map((_, i) => `
+      <div class="print-label">
+        <div class="pl-name">${pickedProduct.name}</div>
+        <div class="pl-price">৳${pickedProduct.price}</div>
+        <svg class="pl-barcode" id="pl-barcode-${i}"></svg>
+      </div>
+    `).join('');
+
+    for (let i = 0; i < copies; i++) {
+      JsBarcode('#pl-barcode-' + i, pickedProduct.barcode, { format: 'CODE128', width: 1.4, height: 34, displayValue: true, fontSize: 9, margin: 2 });
+    }
+
+    setTimeout(() => window.print(), 150);
+  });
+
+  init();
+</script>
+
+</body>
+</html>

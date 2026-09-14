@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BillOS — Return to Supplier</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="layout.css">
+<script src="layout.js" defer></script>
+<style>
+  :root{ --red:#DC2626; }
+  *{box-sizing:border-box;}
+  body{ margin:0; min-height:100vh; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; padding:14px 20px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.75), rgba(255,255,255,0.45));
+    backdrop-filter:blur(20px) saturate(150%); -webkit-backdrop-filter:blur(20px) saturate(150%);
+    border-bottom:1px solid rgba(255,255,255,0.6);
+  }
+  html[data-theme="dark"] .topbar, html[data-theme="ash"] .topbar{ background:var(--card); }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .logo{ width:38px; height:38px; background:linear-gradient(135deg, var(--blue), #34D399); border-radius:11px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:17px; }
+  .brand-name{ font-size:18px; font-weight:800; }
+  .back-link{ font-size:13px; color:var(--blue); font-weight:700; text-decoration:none; }
+  .content{ padding:20px 24px 60px; max-width:900px; margin:0 auto; }
+  .page-head{ margin-bottom:18px; }
+  .page-head h1{ font-size:22px; margin:0; }
+  .section-card{ border-radius:18px; padding:18px; margin-bottom:18px; }
+  .section-title{ font-size:14.5px; font-weight:800; margin-bottom:12px; }
+  label{ display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:5px; text-transform:uppercase; margin-top:12px; }
+  label:first-child{ margin-top:0; }
+  input, select{ width:100%; padding:11px 13px; border-radius:10px; border:1px solid var(--border); background:rgba(127,127,127,0.05); color:var(--ink); font-size:14px; outline:none; }
+  input:focus, select:focus{ border-color:var(--blue); }
+  .product-search-wrap{ position:relative; }
+  .search-dropdown{ position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:20; background:var(--card); border:1px solid var(--border); border-radius:12px; max-height:260px; overflow-y:auto; box-shadow:0 12px 32px rgba(0,0,0,0.15); }
+  .search-dropdown-item{ padding:10px 13px; cursor:pointer; border-bottom:1px solid var(--border); font-size:13.5px; }
+  .search-dropdown-item:last-child{ border-bottom:none; }
+  .search-dropdown-item:hover, .search-dropdown-item.kbd-focused{ background:rgba(34,197,94,0.1); }
+  .search-dropdown-item .sd-name{ font-weight:700; }
+  .search-dropdown-item .sd-meta{ font-size:11px; color:var(--muted); }
+  .info-card{ border-radius:14px; padding:14px; margin-top:12px; background:rgba(127,127,127,0.05); border:1px solid var(--border); display:none; }
+  .info-card.show{ display:block; }
+  .info-card .ic-title{ font-weight:800; font-size:14px; margin-bottom:2px; }
+  .info-card .ic-meta{ font-size:11.5px; color:var(--muted); }
+  .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:560px){ .grid-2{ grid-template-columns:1fr; } }
+  .save-btn{ width:100%; padding:13px 0; border:none; border-radius:14px; color:#fff; font-weight:800; font-size:15px; cursor:pointer; margin-top:18px; background:linear-gradient(135deg, var(--blue), #22C55E); }
+  .save-btn:disabled{ opacity:0.5; cursor:not-allowed; }
+  .msg{ margin-top:12px; font-size:13px; padding:9px; border-radius:10px; display:none; }
+  .msg.error{ display:block; background:rgba(220,38,38,0.12); color:var(--red); }
+  .msg.success{ display:block; background:rgba(16,185,129,0.14); color:var(--green); }
+  .hist-row{ display:flex; justify-content:space-between; align-items:center; border:1px solid var(--border); border-radius:12px; padding:11px 13px; margin-bottom:8px; }
+  .hist-left .hn{ font-weight:700; font-size:13.5px; }
+  .hist-left .hm{ font-size:11px; color:var(--muted); margin-top:2px; }
+  .hist-qty{ font-weight:800; }
+  .hist-qty.neg{ color:var(--red); }
+  .empty-note{ text-align:center; color:var(--muted); font-size:13px; padding:26px 10px; }
+  .loading, .no-access{ text-align:center; padding:60px 20px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<div id="loading" class="loading">Loading BillOS...</div>
+
+<div id="app" style="display:none;">
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">B</div>
+      <div class="brand-name">BillOS</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <a href="inventory.html" class="back-link">← Inventory</a>
+      <div class="theme-switcher">
+        <div class="theme-toggle glass" id="theme-toggle" onclick="toggleThemeMenu()">🎨</div>
+        <div class="theme-menu glass" id="theme-menu"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="page-head"><h1>↩ Return to Supplier</h1></div>
+
+    <div class="section-card glass">
+      <div class="section-title">Return a Product to Supplier</div>
+      <label>Product</label>
+      <div class="product-search-wrap">
+        <input type="text" id="return-search-input" placeholder="Search product by name or code...">
+        <div class="search-dropdown" id="return-dropdown" style="display:none;"></div>
+      </div>
+      <div class="info-card" id="return-info-card">
+        <div class="ic-title" id="return-ic-name"></div>
+        <div class="ic-meta" id="return-ic-meta"></div>
+      </div>
+
+      <div class="grid-2">
+        <div><label>Quantity to Return</label><input type="number" id="return-qty" step="0.01" min="0.01"></div>
+        <div><label>Reason</label>
+          <select id="return-reason">
+            <option value="excess">Excess Stock</option>
+            <option value="wrong_item">Wrong Item Delivered</option>
+            <option value="other">Other</option>
+          </select>
+        </div>
+      </div>
+      <label>Vendor (optional)</label>
+      <input type="text" id="return-vendor" placeholder="Who is this being returned to?">
+
+      <button type="button" class="save-btn" id="return-save-btn" disabled>Confirm Return</button>
+      <div class="msg" id="return-msg"></div>
+    </div>
+
+    <div class="section-card glass">
+      <div class="section-title">Recent Returns</div>
+      <div id="return-history"><div class="empty-note">Loading...</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="no-access" class="no-access" style="display:none;">Only Owners and Authority can manage returns.</div>
+
+<script>
+  const SUPABASE_URL = "https://ektdcnvraluuwxmqhjvj.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_yTDG8ujXgVE81BNAvPvZlw_tlbfKNTm";
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window.sb = sb;
+
+  let profile = null;
+  let products = [];
+  let returnPicked = null;
+
+  async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { window.location.href = 'index.html'; return; }
+
+    const { data: p, error } = await sb.from('profiles').select('id, full_name, role, shop_id').eq('id', session.user.id).single();
+    if (error || !p) { document.getElementById('loading').textContent = 'Could not load your profile.'; return; }
+    profile = p;
+
+    if (profile.role === 'sales_executive') {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('no-access').style.display = 'block';
+      return;
+    }
+
+    await loadProducts();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+
+    wireReturn();
+    await loadReturnHistory();
+  }
+
+  async function loadProducts() {
+    const { data } = await sb.from('products').select('*').eq('shop_id', profile.shop_id).order('name');
+    products = data || [];
+  }
+
+  function searchProducts(query) {
+    const q = (query || '').trim().toLowerCase();
+    if (!q) return [];
+    return products.filter(p => (p.name || '').toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q)).slice(0, 8);
+  }
+
+  function wireProductSearch({ inputId, dropdownId, onPick }) {
+    const input = document.getElementById(inputId);
+    const dropdown = document.getElementById(dropdownId);
+    let ddFocus = -1;
+    let ddResults = [];
+
+    function render() {
+      ddResults = searchProducts(input.value);
+      if (!ddResults.length) { dropdown.style.display = 'none'; return; }
+      dropdown.innerHTML = ddResults.map((p, i) => `
+        <div class="search-dropdown-item${i === ddFocus ? ' kbd-focused' : ''}" data-idx="${i}">
+          <div class="sd-name">${p.name}</div>
+          <div class="sd-meta">#${p.code || '—'} · stock ${p.stock_quantity} ${p.unit}</div>
+        </div>
+      `).join('');
+      dropdown.style.display = 'block';
+      dropdown.querySelectorAll('.search-dropdown-item').forEach(el => {
+        el.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          const p = ddResults[+el.dataset.idx];
+          input.value = ''; dropdown.style.display = 'none';
+          onPick(p);
+        });
+      });
+    }
+
+    input.addEventListener('input', () => { ddFocus = -1; render(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (ddResults.length) { ddFocus = (ddFocus + 1) % ddResults.length; render(); } }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (ddResults.length) { ddFocus = (ddFocus - 1 + ddResults.length) % ddResults.length; render(); } }
+      else if (e.key === 'Enter') { e.preventDefault(); if (ddFocus >= 0 && ddResults[ddFocus]) { const p = ddResults[ddFocus]; input.value = ''; dropdown.style.display = 'none'; onPick(p); } }
+      else if (e.key === 'Escape') { dropdown.style.display = 'none'; }
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('#' + inputId) && !e.target.closest('#' + dropdownId)) dropdown.style.display = 'none';
+    });
+  }
+
+  function wireReturn() {
+    wireProductSearch({
+      inputId: 'return-search-input', dropdownId: 'return-dropdown',
+      onPick: (p) => {
+        returnPicked = p;
+        document.getElementById('return-ic-name').textContent = p.name;
+        document.getElementById('return-ic-meta').textContent = `#${p.code || '—'} · Currently ${p.stock_quantity} ${p.unit} in stock`;
+        document.getElementById('return-info-card').classList.add('show');
+        document.getElementById('return-save-btn').disabled = false;
+        document.getElementById('return-qty').focus();
+      }
+    });
+
+    document.getElementById('return-save-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('return-save-btn');
+      const msg = document.getElementById('return-msg');
+      const qty = parseFloat(document.getElementById('return-qty').value);
+      const reason = document.getElementById('return-reason').value;
+      const vendor = document.getElementById('return-vendor').value.trim();
+
+      if (!returnPicked || !qty || qty <= 0) { msg.textContent = 'Pick a product and a valid quantity.'; msg.className = 'msg error'; return; }
+      if (qty > returnPicked.stock_quantity) { msg.textContent = 'Cannot return more than current stock (' + returnPicked.stock_quantity + ').'; msg.className = 'msg error'; return; }
+
+      btn.disabled = true; btn.textContent = 'Processing...';
+
+      await sb.from('products').update({ stock_quantity: returnPicked.stock_quantity - qty }).eq('id', returnPicked.id);
+      await sb.from('product_returns').insert({
+        shop_id: profile.shop_id, product_id: returnPicked.id, quantity: qty,
+        reason, type: 'return', created_by: profile.id, notes: vendor || null
+      });
+
+      msg.textContent = 'Return recorded and stock updated!';
+      msg.className = 'msg success';
+      btn.disabled = false; btn.textContent = 'Confirm Return';
+
+      returnPicked.stock_quantity -= qty;
+      returnPicked = null;
+      document.getElementById('return-info-card').classList.remove('show');
+      document.getElementById('return-qty').value = '';
+      document.getElementById('return-vendor').value = '';
+      document.getElementById('return-save-btn').disabled = true;
+      await loadReturnHistory();
+    });
+  }
+
+  async function loadReturnHistory() {
+    const container = document.getElementById('return-history');
+    const { data, error } = await sb
+      .from('product_returns').select('*, products(name, unit)')
+      .eq('shop_id', profile.shop_id).eq('type', 'return')
+      .order('created_at', { ascending: false }).limit(30);
+
+    if (error || !data || !data.length) {
+      container.innerHTML = '<div class="empty-note">No returns recorded yet.</div>';
+      return;
+    }
+    container.innerHTML = data.map(r => {
+      const date = new Date(r.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return `
+        <div class="hist-row">
+          <div class="hist-left">
+            <div class="hn">${r.products?.name || 'Unknown product'}</div>
+            <div class="hm">${r.reason} · ${date}</div>
+          </div>
+          <div class="hist-qty neg">-${r.quantity} ${r.products?.unit || ''}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  init();
+</script>
+
+</body>
+</html>

@@ -14,6 +14,11 @@
     { icon: "⌂", label: "Dashboard", href: "dashboard.html" },
     { icon: "▣", label: "Billing", href: "billing.html" },
     { icon: "▤", label: "Inventory", href: "inventory.html" },
+    { icon: "📦", label: "Product", children: [
+        { label: "Barcode Print", href: "product-barcode.html" },
+        { label: "Price / Code / Name", href: "product-edit.html" }
+      ]
+    },
     { icon: "🧾", label: "Bills", href: "bills.html" },
     { icon: "📊", label: "Analytics", href: "analytics.html" },
     { icon: "▥", label: "Reports", href: "reports.html" }
@@ -81,15 +86,37 @@
       </div>
 
       <nav class="app-sidebar-nav">
-        ${navItems.map(item => `
-          <a
-            class="app-sidebar-link ${currentPage === item.href ? "active" : ""}"
-            href="${item.href}"
-          >
-            <span class="app-sidebar-icon">${item.icon}</span>
-            <span>${item.label}</span>
-          </a>
-        `).join("")}
+        ${navItems.map((item, idx) => {
+          if (item.children) {
+            const isCurrentSection = item.children.some(c => c.href === currentPage);
+            return `
+              <div class="app-sidebar-group">
+                <div class="app-sidebar-link has-children${isCurrentSection ? " active" : ""}" data-toggle-idx="${idx}" tabindex="0">
+                  <span class="app-sidebar-icon">${item.icon}</span>
+                  <span style="flex:1;">${item.label}</span>
+                  <span class="app-sidebar-chevron${isCurrentSection ? " open" : ""}">▾</span>
+                </div>
+                <div class="app-sidebar-subnav${isCurrentSection ? " open" : ""}" id="subnav-${idx}">
+                  ${item.children.map(c => `
+                    <a class="app-sidebar-link sub-link ${currentPage === c.href ? "active" : ""}" href="${c.href}">
+                      <span class="app-sidebar-icon">·</span>
+                      <span>${c.label}</span>
+                    </a>
+                  `).join("")}
+                </div>
+              </div>
+            `;
+          }
+          return `
+            <a
+              class="app-sidebar-link ${currentPage === item.href ? "active" : ""}"
+              href="${item.href}"
+            >
+              <span class="app-sidebar-icon">${item.icon}</span>
+              <span>${item.label}</span>
+            </a>
+          `;
+        }).join("")}
       </nav>
 
       <div class="app-sidebar-logout" id="sidebarLogout">
@@ -133,10 +160,27 @@
     const logout = sidebarEl.querySelector("#sidebarLogout");
     if (logout) logout.addEventListener("click", handleLogout);
 
+    // Expand/collapse the "Product" group (and any future grouped item)
+    sidebarEl.querySelectorAll("[data-toggle-idx]").forEach((toggle) => {
+      const idx = toggle.dataset.toggleIdx;
+      const sub = sidebarEl.querySelector("#subnav-" + idx);
+      const chevron = toggle.querySelector(".app-sidebar-chevron");
+      function toggleGroup() {
+        const isOpen = sub.classList.toggle("open");
+        chevron.classList.toggle("open", isOpen);
+      }
+      toggle.addEventListener("click", toggleGroup);
+      toggle.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggleGroup(); }
+      });
+    });
+
     // If the current page defines billosBeforeNavigate (billing.html
     // does, to auto-hold an in-progress bill), run it before actually
-    // navigating away via a sidebar link.
-    sidebarEl.querySelectorAll(".app-sidebar-link").forEach((link) => {
+    // navigating away via a sidebar link. Only real <a> links — the
+    // "Product" group toggle is a <div> with no href and must not be
+    // swept up here (that would try to navigate to a null URL).
+    sidebarEl.querySelectorAll("a.app-sidebar-link").forEach((link) => {
       link.addEventListener("click", async (e) => {
         if (typeof window.billosBeforeNavigate !== "function") return; // normal navigation
         e.preventDefault();

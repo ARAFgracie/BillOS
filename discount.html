@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BillOS — Discounts</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="layout.css">
+<script src="layout.js" defer></script>
+<style>
+  *{box-sizing:border-box;}
+  body{ margin:0; min-height:100vh; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; padding:14px 20px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.75), rgba(255,255,255,0.45));
+    backdrop-filter:blur(20px) saturate(150%); -webkit-backdrop-filter:blur(20px) saturate(150%);
+    border-bottom:1px solid rgba(255,255,255,0.6);
+  }
+  html[data-theme="dark"] .topbar, html[data-theme="ash"] .topbar{ background:var(--card); }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .logo{ width:38px; height:38px; background:linear-gradient(135deg, var(--blue), #34D399); border-radius:11px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:17px; }
+  .brand-name{ font-size:18px; font-weight:800; }
+  .back-link{ font-size:13px; color:var(--blue); font-weight:700; text-decoration:none; }
+  .content{ padding:20px 24px 60px; max-width:900px; margin:0 auto; }
+  .page-head{ margin-bottom:18px; }
+  .page-head h1{ font-size:22px; margin:0; }
+  .section-card{ border-radius:18px; padding:18px; margin-bottom:18px; }
+  .section-title{ font-size:14.5px; font-weight:800; margin-bottom:12px; }
+  label{ display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:5px; text-transform:uppercase; margin-top:12px; }
+  label:first-child{ margin-top:0; }
+  input, select{ width:100%; padding:11px 13px; border-radius:10px; border:1px solid var(--border); background:rgba(127,127,127,0.05); color:var(--ink); font-size:14px; outline:none; }
+  input:focus, select:focus{ border-color:var(--blue); }
+  .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:560px){ .grid-2{ grid-template-columns:1fr; } }
+  .grn-hint{ font-size:11px; color:var(--muted); margin:10px 0 0; }
+  .save-btn{ width:100%; padding:13px 0; border:none; border-radius:14px; color:#fff; font-weight:800; font-size:15px; cursor:pointer; margin-top:18px; background:linear-gradient(135deg, #8B5CF6, #A78BFA); }
+  .save-btn:disabled{ opacity:0.5; cursor:not-allowed; }
+  .msg{ margin-top:12px; font-size:13px; padding:9px; border-radius:10px; display:none; }
+  .msg.error{ display:block; background:rgba(220,38,38,0.12); color:var(--red, #DC2626); }
+  .msg.success{ display:block; background:rgba(16,185,129,0.14); color:var(--green); }
+  .empty-note{ text-align:center; color:var(--muted); font-size:13px; padding:26px 10px; }
+  .discount-row{ display:flex; align-items:center; justify-content:space-between; border:1px solid var(--border); border-radius:12px; padding:11px 13px; margin-bottom:8px; }
+  .discount-name{ font-weight:700; font-size:13px; }
+  .discount-meta{ font-size:11px; color:var(--muted); margin-top:2px; }
+  .discount-status{ font-size:10px; font-weight:800; text-transform:uppercase; padding:2px 8px; border-radius:20px; margin-left:6px; }
+  .discount-status.active{ background:rgba(16,185,129,0.15); color:var(--green, #10B981); }
+  .discount-status.upcoming{ background:rgba(245,158,11,0.15); color:var(--amber-text); }
+  .discount-status.expired{ background:rgba(127,127,127,0.15); color:var(--muted); }
+  .discount-delete-btn{ width:28px; height:28px; border-radius:8px; border:none; background:rgba(220,38,38,0.12); color:var(--red, #DC2626); cursor:pointer; font-size:12px; flex-shrink:0; }
+  .loading, .no-access{ text-align:center; padding:60px 20px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<div id="loading" class="loading">Loading BillOS...</div>
+
+<div id="app" style="display:none;">
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">B</div>
+      <div class="brand-name">BillOS</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <a href="inventory.html" class="back-link">← Inventory</a>
+      <div class="theme-switcher">
+        <div class="theme-toggle glass" id="theme-toggle" onclick="toggleThemeMenu()">🎨</div>
+        <div class="theme-menu glass" id="theme-menu"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="page-head"><h1>🏷️ Discounts</h1></div>
+
+    <div class="section-card glass">
+      <div class="section-title">Create a Discount</div>
+      <label>Discount Name</label>
+      <input type="text" id="discount-name" placeholder="e.g. Eid Sale">
+
+      <div class="grid-2">
+        <div><label>Type</label>
+          <select id="discount-type">
+            <option value="percentage">Percentage (%)</option>
+            <option value="flat">Flat Amount (৳)</option>
+          </select>
+        </div>
+        <div><label>Value</label><input type="number" id="discount-value" step="0.01" min="0"></div>
+      </div>
+
+      <label>Applies To</label>
+      <select id="discount-product"><option value="">All Products</option></select>
+
+      <div class="grid-2">
+        <div><label>Starts</label><input type="datetime-local" id="discount-start"></div>
+        <div><label>Ends</label><input type="datetime-local" id="discount-end"></div>
+      </div>
+      <div class="grn-hint">The discount automatically turns on at "Starts" and off at "Ends" — no manual toggling needed during a sale.</div>
+
+      <button type="button" class="save-btn" id="discount-save-btn">Create Discount</button>
+      <div class="msg" id="discount-msg"></div>
+    </div>
+
+    <div class="section-card glass">
+      <div class="section-title">Active &amp; Scheduled</div>
+      <div id="discount-list"><div class="empty-note">Loading...</div></div>
+    </div>
+  </div>
+</div>
+
+<div id="no-access" class="no-access" style="display:none;">Only Owners and Authority can manage discounts.</div>
+
+<script>
+  const SUPABASE_URL = "https://ektdcnvraluuwxmqhjvj.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_yTDG8ujXgVE81BNAvPvZlw_tlbfKNTm";
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window.sb = sb;
+
+  let profile = null;
+  let products = [];
+  let discounts = [];
+
+  async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { window.location.href = 'index.html'; return; }
+
+    const { data: p, error } = await sb.from('profiles').select('id, full_name, role, shop_id').eq('id', session.user.id).single();
+    if (error || !p) { document.getElementById('loading').textContent = 'Could not load your profile.'; return; }
+    profile = p;
+
+    if (profile.role === 'sales_executive') {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('no-access').style.display = 'block';
+      return;
+    }
+
+    await loadProducts();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+
+    wireDiscount();
+    await loadDiscounts();
+  }
+
+  async function loadProducts() {
+    const { data } = await sb.from('products').select('*').eq('shop_id', profile.shop_id).order('name');
+    products = data || [];
+  }
+
+  function wireDiscount() {
+    document.getElementById('discount-product').innerHTML = '<option value="">All Products</option>' +
+      products.map(p => `<option value="${p.id}">${p.name}${p.code ? ' (#' + p.code + ')' : ''}</option>`).join('');
+
+    const now = new Date();
+    const nowLocal = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    document.getElementById('discount-start').value = nowLocal;
+
+    document.getElementById('discount-save-btn').addEventListener('click', async () => {
+      const btn = document.getElementById('discount-save-btn');
+      const msg = document.getElementById('discount-msg');
+
+      const name = document.getElementById('discount-name').value.trim();
+      const type = document.getElementById('discount-type').value;
+      const value = parseFloat(document.getElementById('discount-value').value);
+      const productId = document.getElementById('discount-product').value || null;
+      const startsAt = document.getElementById('discount-start').value;
+      const endsAt = document.getElementById('discount-end').value;
+
+      if (!name || isNaN(value) || value < 0 || !startsAt || !endsAt) {
+        msg.textContent = 'Fill in the discount name, value, and both dates.';
+        msg.className = 'msg error';
+        return;
+      }
+      if (new Date(endsAt) <= new Date(startsAt)) {
+        msg.textContent = 'End time must be after start time.';
+        msg.className = 'msg error';
+        return;
+      }
+
+      btn.disabled = true; btn.textContent = 'Saving...';
+
+      const { error } = await sb.from('discounts').insert({
+        shop_id: profile.shop_id, name, discount_type: type, discount_value: value,
+        product_id: productId, starts_at: new Date(startsAt).toISOString(),
+        ends_at: new Date(endsAt).toISOString(), is_active: true, created_by: profile.id
+      });
+
+      btn.disabled = false; btn.textContent = 'Create Discount';
+
+      if (error) {
+        msg.textContent = 'Failed: ' + error.message;
+        msg.className = 'msg error';
+        return;
+      }
+
+      msg.textContent = 'Discount scheduled!';
+      msg.className = 'msg success';
+      document.getElementById('discount-name').value = '';
+      document.getElementById('discount-value').value = '';
+      document.getElementById('discount-end').value = '';
+      await loadDiscounts();
+    });
+  }
+
+  function discountStatus(d) {
+    const now = new Date();
+    const starts = new Date(d.starts_at);
+    const ends = new Date(d.ends_at);
+    if (!d.is_active) return 'expired';
+    if (now < starts) return 'upcoming';
+    if (now > ends) return 'expired';
+    return 'active';
+  }
+
+  async function loadDiscounts() {
+    const { data } = await sb.from('discounts').select('*').eq('shop_id', profile.shop_id).order('starts_at', { ascending: false });
+    discounts = data || [];
+    renderDiscountList();
+  }
+
+  function renderDiscountList() {
+    const container = document.getElementById('discount-list');
+    if (!discounts.length) {
+      container.innerHTML = '<div class="empty-note">No discounts yet. Create one above — it switches on and off automatically.</div>';
+      return;
+    }
+    container.innerHTML = discounts.map(d => {
+      const status = discountStatus(d);
+      const product = products.find(p => p.id === d.product_id);
+      const scope = product ? product.name : 'All Products';
+      const valueLabel = d.discount_type === 'percentage' ? d.discount_value + '%' : '৳' + d.discount_value;
+      const startLabel = new Date(d.starts_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      const endLabel = new Date(d.ends_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return `
+        <div class="discount-row">
+          <div>
+            <div class="discount-name">${d.name} <span class="discount-status ${status}">${status}</span></div>
+            <div class="discount-meta">${valueLabel} off · ${scope} · ${startLabel} → ${endLabel}</div>
+          </div>
+          <button class="discount-delete-btn" onclick="deleteDiscount('${d.id}')">🗑</button>
+        </div>
+      `;
+    }).join('');
+  }
+
+  window.deleteDiscount = async function(id) {
+    if (!confirm('Delete this discount?')) return;
+    await sb.from('discounts').delete().eq('id', id);
+    await loadDiscounts();
+  };
+
+  init();
+</script>
+
+</body>
+</html>

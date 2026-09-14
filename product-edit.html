@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BillOS — Edit Product</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="layout.css">
+<script src="layout.js" defer></script>
+<style>
+  *{box-sizing:border-box;}
+  body{ margin:0; min-height:100vh; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .topbar{
+    display:flex; align-items:center; justify-content:space-between; padding:14px 20px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.75), rgba(255,255,255,0.45));
+    backdrop-filter:blur(20px) saturate(150%); -webkit-backdrop-filter:blur(20px) saturate(150%);
+    border-bottom:1px solid rgba(255,255,255,0.6);
+  }
+  html[data-theme="dark"] .topbar, html[data-theme="ash"] .topbar{ background:var(--card); }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .logo{ width:38px; height:38px; background:linear-gradient(135deg, var(--blue), #34D399); border-radius:11px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:17px; }
+  .brand-name{ font-size:18px; font-weight:800; }
+  .back-link{ font-size:13px; color:var(--blue); font-weight:700; text-decoration:none; }
+  .content{ padding:20px 24px 60px; max-width:700px; margin:0 auto; }
+  .page-head{ margin-bottom:18px; }
+  .page-head h1{ font-size:22px; margin:0; }
+  .section-card{ border-radius:18px; padding:18px; margin-bottom:18px; }
+  .section-title{ font-size:14.5px; font-weight:800; margin-bottom:12px; }
+  label{ display:block; font-size:11px; font-weight:700; color:var(--muted); margin-bottom:5px; text-transform:uppercase; margin-top:12px; }
+  label:first-child{ margin-top:0; }
+  input, select{ width:100%; padding:11px 13px; border-radius:10px; border:1px solid var(--border); background:rgba(127,127,127,0.05); color:var(--ink); font-size:14px; outline:none; }
+  input:focus, select:focus{ border-color:var(--blue); }
+  .product-search-wrap{ position:relative; }
+  .search-dropdown{ position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:20; background:var(--card); border:1px solid var(--border); border-radius:12px; max-height:260px; overflow-y:auto; box-shadow:0 12px 32px rgba(0,0,0,0.15); }
+  .search-dropdown-item{ padding:10px 13px; cursor:pointer; border-bottom:1px solid var(--border); font-size:13.5px; }
+  .search-dropdown-item:last-child{ border-bottom:none; }
+  .search-dropdown-item:hover, .search-dropdown-item.kbd-focused{ background:rgba(34,197,94,0.1); }
+  .search-dropdown-item .sd-name{ font-weight:700; }
+  .search-dropdown-item .sd-meta{ font-size:11px; color:var(--muted); }
+  .grid-2{ display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+  @media (max-width:560px){ .grid-2{ grid-template-columns:1fr; } }
+  .checkbox-row{ display:flex; align-items:center; gap:8px; margin-top:14px; }
+  .checkbox-row input{ width:auto; }
+  .save-btn{ width:100%; padding:13px 0; border:none; border-radius:14px; color:#fff; font-weight:800; font-size:15px; cursor:pointer; margin-top:18px; background:linear-gradient(135deg, var(--blue), #22C55E); }
+  .save-btn:disabled{ opacity:0.5; cursor:not-allowed; }
+  .msg{ margin-top:12px; font-size:13px; padding:9px; border-radius:10px; display:none; }
+  .msg.error{ display:block; background:rgba(220,38,38,0.12); color:var(--red, #DC2626); }
+  .msg.success{ display:block; background:rgba(16,185,129,0.14); color:var(--green); }
+  .empty-note{ text-align:center; color:var(--muted); font-size:13px; padding:26px 10px; }
+  #edit-form-wrap{ display:none; }
+  .loading, .no-access{ text-align:center; padding:60px 20px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<div id="loading" class="loading">Loading BillOS...</div>
+
+<div id="app" style="display:none;">
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">B</div>
+      <div class="brand-name">BillOS</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <a href="inventory.html" class="back-link">← Inventory</a>
+      <div class="theme-switcher">
+        <div class="theme-toggle glass" id="theme-toggle" onclick="toggleThemeMenu()">🎨</div>
+        <div class="theme-menu glass" id="theme-menu"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="page-head"><h1>✎ Edit Product</h1></div>
+
+    <div class="section-card glass">
+      <div class="section-title">Find a Product</div>
+      <div class="product-search-wrap">
+        <input type="text" id="search-input" placeholder="Search by name or code...">
+        <div class="search-dropdown" id="search-dropdown" style="display:none;"></div>
+      </div>
+    </div>
+
+    <div class="section-card glass" id="edit-form-wrap">
+      <div class="section-title" id="edit-title">Editing</div>
+      <input type="hidden" id="f-id">
+      <label>Name</label>
+      <input type="text" id="f-name">
+      <div class="grid-2">
+        <div><label>User Code</label><input type="text" id="f-code"></div>
+        <div><label>Barcode</label><input type="text" id="f-barcode"></div>
+      </div>
+      <div class="grid-2">
+        <div><label>Price / MRP (৳)</label><input type="number" id="f-price" step="0.01"></div>
+        <div><label>Purchase Rate (৳)</label><input type="number" id="f-rate" step="0.01"></div>
+      </div>
+      <div class="grid-2">
+        <div><label>Vendor</label><input type="text" id="f-vendor"></div>
+        <div><label>Unit</label>
+          <select id="f-unit">
+            <option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option>
+          </select>
+        </div>
+      </div>
+      <div class="checkbox-row">
+        <input type="checkbox" id="f-weighted">
+        <label style="margin:0; text-transform:none; font-weight:600;">This is a weighted item</label>
+      </div>
+      <label>Stock Quantity</label>
+      <input type="number" id="f-stock" step="0.01">
+
+      <button type="button" class="save-btn" id="save-btn">Save Changes</button>
+      <div class="msg" id="form-msg"></div>
+    </div>
+  </div>
+</div>
+
+<div id="no-access" class="no-access" style="display:none;">Only Owners and Authority can edit products.</div>
+
+<script>
+  const SUPABASE_URL = "https://ektdcnvraluuwxmqhjvj.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_yTDG8ujXgVE81BNAvPvZlw_tlbfKNTm";
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window.sb = sb;
+
+  let profile = null;
+  let products = [];
+
+  async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { window.location.href = 'index.html'; return; }
+
+    const { data: p, error } = await sb.from('profiles').select('id, full_name, role, shop_id').eq('id', session.user.id).single();
+    if (error || !p) { document.getElementById('loading').textContent = 'Could not load your profile.'; return; }
+    profile = p;
+
+    if (profile.role === 'sales_executive') {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('no-access').style.display = 'block';
+      return;
+    }
+
+    await loadProducts();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+
+    wireSearch();
+  }
+
+  async function loadProducts() {
+    const { data } = await sb.from('products').select('*').eq('shop_id', profile.shop_id).order('name');
+    products = data || [];
+  }
+
+  function wireSearch() {
+    const input = document.getElementById('search-input');
+    const dropdown = document.getElementById('search-dropdown');
+    let ddFocus = -1;
+    let ddResults = [];
+
+    function render() {
+      const q = input.value.trim().toLowerCase();
+      ddResults = !q ? [] : products.filter(p => (p.name || '').toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q)).slice(0, 8);
+      if (!ddResults.length) { dropdown.style.display = 'none'; return; }
+      dropdown.innerHTML = ddResults.map((p, i) => `
+        <div class="search-dropdown-item${i === ddFocus ? ' kbd-focused' : ''}" data-idx="${i}">
+          <div class="sd-name">${p.name}</div>
+          <div class="sd-meta">#${p.code || '—'} · stock ${p.stock_quantity} ${p.unit}</div>
+        </div>
+      `).join('');
+      dropdown.style.display = 'block';
+      dropdown.querySelectorAll('.search-dropdown-item').forEach(el => {
+        el.addEventListener('mousedown', (e) => {
+          e.preventDefault();
+          pickProduct(ddResults[+el.dataset.idx]);
+          dropdown.style.display = 'none';
+        });
+      });
+    }
+
+    input.addEventListener('input', () => { ddFocus = -1; render(); });
+    input.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (ddResults.length) { ddFocus = (ddFocus + 1) % ddResults.length; render(); } }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); if (ddResults.length) { ddFocus = (ddFocus - 1 + ddResults.length) % ddResults.length; render(); } }
+      else if (e.key === 'Enter') { e.preventDefault(); if (ddFocus >= 0 && ddResults[ddFocus]) { pickProduct(ddResults[ddFocus]); dropdown.style.display = 'none'; } }
+      else if (e.key === 'Escape') { dropdown.style.display = 'none'; }
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.product-search-wrap')) dropdown.style.display = 'none';
+    });
+  }
+
+  function pickProduct(p) {
+    document.getElementById('search-input').value = p.name;
+    document.getElementById('edit-title').textContent = 'Editing: ' + p.name;
+    document.getElementById('f-id').value = p.id;
+    document.getElementById('f-name').value = p.name;
+    document.getElementById('f-code').value = p.code || '';
+    document.getElementById('f-barcode').value = p.barcode || '';
+    document.getElementById('f-price').value = p.price;
+    document.getElementById('f-rate').value = p.purchase_rate || '';
+    document.getElementById('f-vendor').value = p.vendor || '';
+    document.getElementById('f-unit').value = p.unit;
+    document.getElementById('f-weighted').checked = p.is_weighted;
+    document.getElementById('f-stock').value = p.stock_quantity;
+    document.getElementById('form-msg').className = 'msg';
+    document.getElementById('edit-form-wrap').style.display = 'block';
+  }
+
+  document.getElementById('save-btn').addEventListener('click', async () => {
+    const btn = document.getElementById('save-btn');
+    const msg = document.getElementById('form-msg');
+    const id = document.getElementById('f-id').value;
+    if (!id) return;
+
+    btn.disabled = true; btn.textContent = 'Saving...';
+
+    const payload = {
+      name: document.getElementById('f-name').value,
+      code: document.getElementById('f-code').value || null,
+      barcode: document.getElementById('f-barcode').value || null,
+      price: parseFloat(document.getElementById('f-price').value),
+      purchase_rate: parseFloat(document.getElementById('f-rate').value) || null,
+      vendor: document.getElementById('f-vendor').value || null,
+      unit: document.getElementById('f-unit').value,
+      is_weighted: document.getElementById('f-weighted').checked,
+      stock_quantity: parseFloat(document.getElementById('f-stock').value)
+    };
+
+    const { error } = await sb.from('products').update(payload).eq('id', id);
+
+    btn.disabled = false; btn.textContent = 'Save Changes';
+
+    if (error) {
+      msg.textContent = 'Failed: ' + error.message;
+      msg.className = 'msg error';
+      return;
+    }
+
+    msg.textContent = 'Saved!';
+    msg.className = 'msg success';
+    await loadProducts();
+  });
+
+  init();
+</script>
+
+</body>
+</html>

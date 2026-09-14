@@ -68,6 +68,25 @@
   .stat{ border-radius:16px; padding:14px; }
   .stat .num{ font-size:19px; font-weight:800; }
   .stat .label{ font-size:10px; color:var(--muted); margin-top:2px; text-transform:uppercase; letter-spacing:0.3px; }
+  .stat.clickable-stat{ cursor:pointer; transition:box-shadow 0.15s ease; }
+  .stat.clickable-stat:hover{ box-shadow:0 4px 16px rgba(0,0,0,0.1); }
+  .stat.clickable-stat.active{ border:1.5px solid var(--blue); }
+
+  .stock-subcard{ border-radius:16px; padding:14px; margin-bottom:14px; }
+  .subcard-title{ font-size:12.5px; font-weight:800; margin-bottom:10px; }
+  .subcard-item{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:9px 10px; border-radius:10px; cursor:pointer; font-size:13px;
+  }
+  .subcard-item:hover{ background:rgba(34,197,94,0.08); }
+  .subcard-item .si-name{ font-weight:600; }
+  .subcard-item .si-stock{ font-size:11.5px; color:var(--muted); }
+
+  .load-more-btn{
+    width:100%; padding:12px 0; margin-top:4px; border:none; border-top:1px solid var(--border);
+    background:transparent; color:var(--blue); font-weight:700; font-size:13px; cursor:pointer;
+  }
+  .load-more-btn:hover{ background:rgba(34,197,94,0.06); }
 
   .overview{ border-radius:18px; padding:18px; margin-bottom:18px; }
   .overview-title{ font-size:14px; font-weight:800; margin-bottom:14px; display:flex; justify-content:space-between; align-items:center; }
@@ -204,10 +223,10 @@
       <div class="adjust-wrap">
         <button class="adjust-btn" id="adjust-btn">Adjust ▾</button>
         <div class="adjust-menu" id="adjust-menu">
-          <a class="adjust-option" href="grn.html" style="text-decoration:none; display:block;">📥 GRN (Bulk Add)</a>
-          <a class="adjust-option" href="adjustments.html?tab=return" style="text-decoration:none; display:block;">↩ Return to Supplier</a>
-          <a class="adjust-option" href="adjustments.html?tab=damage" style="text-decoration:none; display:block;">⚠ Damage / Loss</a>
-          <a class="adjust-option" href="adjustments.html?tab=discount" style="text-decoration:none; display:block;">🏷️ Discounts</a>
+          <a class="adjust-option" href="grn.html" style="text-decoration:none; display:block;">📥 Purchase Receive / GRN</a>
+          <a class="adjust-option" href="return.html" style="text-decoration:none; display:block;">↩ Return to Supplier</a>
+          <a class="adjust-option" href="damage.html" style="text-decoration:none; display:block;">⚠ Damage / Loss</a>
+          <a class="adjust-option" href="discount.html" style="text-decoration:none; display:block;">🏷️ Discounts</a>
         </div>
       </div>
     </div>
@@ -215,63 +234,33 @@
     <div class="stats">
       <div class="stat glass"><div class="num" id="stat-total">0</div><div class="label">Total Products</div></div>
       <div class="stat glass"><div class="num" id="stat-value">৳0</div><div class="label">Stock Value</div></div>
-      <div class="stat glass"><div class="num" id="stat-low" style="color:var(--amber-text)">0</div><div class="label">Low Stock</div></div>
-      <div class="stat glass"><div class="num" id="stat-out" style="color:var(--red)">0</div><div class="label">Out of Stock</div></div>
+      <div class="stat glass clickable-stat" id="stat-low-card"><div class="num" id="stat-low" style="color:var(--amber-text)">0</div><div class="label">Low Stock</div></div>
+      <div class="stat glass clickable-stat" id="stat-out-card"><div class="num" id="stat-out" style="color:var(--red)">0</div><div class="label">Out of Stock</div></div>
     </div>
+
+    <div class="stock-subcard glass" id="stock-subcard" style="display:none;">
+      <div class="subcard-title" id="subcard-title"></div>
+      <div id="subcard-list"></div>
+    </div>
+
+    <input type="text" class="search glass" id="search" placeholder="Search products or code...">
 
     <div class="overview glass">
       <div class="overview-title">Top Products by Stock Value <span class="overview-sub">by ৳ tied up</span></div>
       <div id="overview-bars"></div>
     </div>
 
-    <input type="text" class="search glass" id="search" placeholder="Search products or code...">
     <div class="table-wrap glass">
       <div class="table-head">
         <span>Product</span><span>Price</span><span>Stock</span><span></span>
       </div>
       <div id="product-list"></div>
+      <button type="button" class="load-more-btn" id="load-more-btn" style="display:none;">Load More Products</button>
     </div>
   </div>
 </div>
 
 <div id="no-access" class="no-access" style="display:none;">Only Owners and Authority can manage inventory.</div>
-
-<!-- ============================================================
-     Edit Product modal
-     ============================================================ -->
-<div class="modal-overlay" id="modal-overlay">
-  <div class="modal">
-    <h3>Edit Product</h3>
-    <form id="product-form" style="display:flex; flex-direction:column; min-height:0; flex:1;">
-      <div class="modal-scroll">
-        <input type="hidden" id="product-id">
-        <label for="f-name">Name</label>
-        <input type="text" id="f-name" required>
-        <label for="f-code">Product Code (SKU / Barcode)</label>
-        <input type="text" id="f-code" placeholder="e.g. 22077">
-        <label for="f-price">Price (৳)</label>
-        <input type="number" id="f-price" step="0.01" required>
-        <label for="f-unit">Unit</label>
-        <select id="f-unit">
-          <option value="pcs">pcs</option>
-          <option value="kg">kg</option>
-          <option value="g">g</option>
-        </select>
-        <div class="checkbox-row">
-          <input type="checkbox" id="f-weighted">
-          <label for="f-weighted" style="margin:0; text-transform:none; font-weight:600;">This is a weighted item</label>
-        </div>
-        <label for="f-stock">Stock Quantity</label>
-        <input type="number" id="f-stock" step="0.01" required>
-      </div>
-      <div class="modal-footer">
-        <button type="submit" class="save-btn" id="save-btn">Save Product</button>
-        <div class="msg" id="form-msg"></div>
-        <a href="#" class="cancel-link" id="close-modal">Cancel</a>
-      </div>
-    </form>
-  </div>
-</div>
 
 <script>
   const SUPABASE_URL = "https://ektdcnvraluuwxmqhjvj.supabase.co";
@@ -349,13 +338,28 @@
     `).join('');
   }
 
+  const PAGE_SIZE = 30;
+  let currentFilteredList = [];
+  let renderedCount = 0;
+
   function renderProducts(list) {
+    currentFilteredList = list;
+    renderedCount = 0;
+    renderNextPage(true);
+  }
+
+  function renderNextPage(reset) {
     const container = document.getElementById('product-list');
-    if (!list.length) {
+    const loadMoreBtn = document.getElementById('load-more-btn');
+
+    if (!currentFilteredList.length) {
       container.innerHTML = '<div class="empty-card">No products yet. Use "Adjust ▾ → GRN" to receive your first stock.</div>';
+      loadMoreBtn.style.display = 'none';
       return;
     }
-    container.innerHTML = list.map(p => {
+
+    const nextSlice = currentFilteredList.slice(renderedCount, renderedCount + PAGE_SIZE);
+    const rowsHtml = nextSlice.map(p => {
       let badge = '';
       if (p.stock_quantity <= 0) badge = '<span class="badge out">OUT</span>';
       else if (p.stock_quantity <= 5) badge = '<span class="badge">LOW</span>';
@@ -369,18 +373,72 @@
           <div class="t-price">৳${p.price}</div>
           <div class="t-stock">${p.stock_quantity} ${p.unit}</div>
           <div class="t-actions">
-            <button class="icon-btn glass" onclick="openEdit('${p.id}')">✎</button>
             <button class="icon-btn danger" onclick="deleteProduct('${p.id}')">🗑</button>
           </div>
         </div>
       `;
     }).join('');
+
+    container.innerHTML = reset ? rowsHtml : container.innerHTML + rowsHtml;
+    renderedCount += nextSlice.length;
+
+    loadMoreBtn.style.display = renderedCount < currentFilteredList.length ? 'block' : 'none';
+    loadMoreBtn.textContent = `Load More Products (${currentFilteredList.length - renderedCount} remaining)`;
   }
+
+  document.getElementById('load-more-btn').addEventListener('click', () => renderNextPage(false));
 
   document.getElementById('search').addEventListener('input', (e) => {
     const q = e.target.value.toLowerCase();
     renderProducts(products.filter(p => p.name.toLowerCase().includes(q) || (p.code || '').toLowerCase().includes(q)));
   });
+
+  // ============================================================
+  // Clickable Low Stock / Out of Stock cards → small sub-list →
+  // clicking a product runs it through the main search + table.
+  // ============================================================
+  function wireStatCard(cardId, filterFn, title) {
+    const card = document.getElementById(cardId);
+    card.addEventListener('click', () => {
+      const subcard = document.getElementById('stock-subcard');
+      const wasActiveOnThisCard = card.classList.contains('active');
+      document.querySelectorAll('.clickable-stat').forEach(c => c.classList.remove('active'));
+
+      if (wasActiveOnThisCard) {
+        subcard.style.display = 'none';
+        return;
+      }
+
+      card.classList.add('active');
+      const matches = products.filter(filterFn);
+      document.getElementById('subcard-title').textContent = `${title} (${matches.length})`;
+      const listEl = document.getElementById('subcard-list');
+      if (!matches.length) {
+        listEl.innerHTML = '<div class="empty-note" style="padding:14px 0; text-align:center; color:var(--muted); font-size:12.5px;">Nothing here right now.</div>';
+      } else {
+        listEl.innerHTML = matches.map(p => `
+          <div class="subcard-item" data-name="${p.name.replace(/"/g, '&quot;')}">
+            <span class="si-name">${p.name}</span>
+            <span class="si-stock">${p.stock_quantity} ${p.unit}</span>
+          </div>
+        `).join('');
+        listEl.querySelectorAll('.subcard-item').forEach(el => {
+          el.addEventListener('click', () => {
+            const searchInput = document.getElementById('search');
+            searchInput.value = el.dataset.name;
+            searchInput.dispatchEvent(new Event('input'));
+            subcard.style.display = 'none';
+            card.classList.remove('active');
+            searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          });
+        });
+      }
+      subcard.style.display = 'block';
+    });
+  }
+
+  wireStatCard('stat-low-card', p => p.stock_quantity > 0 && p.stock_quantity <= 5, 'Low Stock Products');
+  wireStatCard('stat-out-card', p => p.stock_quantity <= 0, 'Out of Stock Products');
 
   // ============================================================
   // Adjust ▾ menu
@@ -393,64 +451,14 @@
   });
 
   // ============================================================
-  // Edit Product
+  // Delete Product
   // ============================================================
-  const overlay = document.getElementById('modal-overlay');
-  document.getElementById('close-modal').addEventListener('click', (e) => { e.preventDefault(); overlay.classList.remove('open'); });
-
-  window.openEdit = function(id) {
-    const p = products.find(x => x.id === id);
-    if (!p) return;
-    document.getElementById('product-id').value = p.id;
-    document.getElementById('f-name').value = p.name;
-    document.getElementById('f-code').value = p.code || '';
-    document.getElementById('f-price').value = p.price;
-    document.getElementById('f-unit').value = p.unit;
-    document.getElementById('f-weighted').checked = p.is_weighted;
-    document.getElementById('f-stock').value = p.stock_quantity;
-    document.getElementById('form-msg').className = 'msg';
-    overlay.classList.add('open');
-  };
-
   window.deleteProduct = async function(id) {
     if (!confirm('Delete this product?')) return;
     const { error } = await sb.from('products').delete().eq('id', id);
     if (error) { alert('Failed to delete: ' + error.message); return; }
     await loadProducts();
   };
-
-  document.getElementById('product-form').addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const btn = document.getElementById('save-btn');
-    const msg = document.getElementById('form-msg');
-    btn.disabled = true; btn.textContent = 'Saving...';
-
-    const id = document.getElementById('product-id').value;
-    const payload = {
-      name: document.getElementById('f-name').value,
-      code: document.getElementById('f-code').value || null,
-      price: parseFloat(document.getElementById('f-price').value),
-      unit: document.getElementById('f-unit').value,
-      is_weighted: document.getElementById('f-weighted').checked,
-      stock_quantity: parseFloat(document.getElementById('f-stock').value),
-      shop_id: profile.shop_id
-    };
-
-    const result = await sb.from('products').update(payload).eq('id', id);
-
-    btn.disabled = false; btn.textContent = 'Save Product';
-
-    if (result.error) {
-      msg.textContent = 'Failed: ' + result.error.message;
-      msg.className = 'msg error';
-      return;
-    }
-
-    msg.textContent = 'Saved!';
-    msg.className = 'msg success';
-    await loadProducts();
-    setTimeout(() => { overlay.classList.remove('open'); }, 600);
-  });
 
   init();
 </script>
