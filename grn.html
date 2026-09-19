@@ -6,6 +6,7 @@
 <title>BillOS — GRN</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <link rel="stylesheet" href="theme.css">
 <script src="theme.js"></script>
 <link rel="stylesheet" href="layout.css">
@@ -18,6 +19,7 @@
     font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   }
   .topbar{
+    position:relative; z-index:50;
     display:flex; align-items:center; justify-content:space-between;
     padding:14px 20px;
     background:linear-gradient(180deg, rgba(255,255,255,0.75), rgba(255,255,255,0.45));
@@ -283,6 +285,7 @@
             <div class="field"><label>Purchase Rate (৳)</label><input type="number" id="mf-rate" step="0.01" min="0"></div>
             <div class="field"><label>MRP (৳)</label><input type="number" id="mf-mrp" step="0.01" min="0"></div>
             <div class="field"><label>Margin %</label><input type="number" id="mf-margin" step="0.01" min="0" placeholder="auto-fills with MRP"></div>
+            <div class="field"><label>Discount (৳)</label><input type="number" id="mf-discount" step="0.01" min="0" placeholder="0"></div>
             <div class="field"><label>Unit</label>
               <select id="mf-unit" style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:rgba(127,127,127,0.05); color:var(--ink); font-size:14px;">
                 <option value="pcs">pcs</option><option value="kg">kg</option><option value="g">g</option>
@@ -312,7 +315,7 @@
             <thead>
               <tr>
                 <th>#</th><th>Mode</th><th>Product</th><th>Code</th><th>Barcode</th>
-                <th>Qty</th><th>Rate ৳</th><th>MRP ৳</th><th>Margin %</th><th>Vendor</th><th>Total</th><th></th>
+                <th>Qty</th><th>Rate ৳</th><th>MRP ৳</th><th>Margin %</th><th>Discount ৳</th><th>Vendor</th><th>Total</th><th></th>
               </tr>
             </thead>
             <tbody id="grn-grid-body"></tbody>
@@ -380,6 +383,7 @@
   window.sb = sb;
 
   let profile = null;
+  let shopName = 'BillOS';
   let products = [];
   let vendors = [];           // this shop's approved vendor list — dropdown-only, no free text
   let manualLines = [];       // finalized lines for Manual tab
@@ -496,7 +500,7 @@
 
     const { data: p, error } = await sb
       .from('profiles')
-      .select('id, full_name, role, shop_id')
+      .select('id, full_name, role, shop_id, shops(name)')
       .eq('id', session.user.id)
       .single();
 
@@ -505,6 +509,7 @@
       return;
     }
     profile = p;
+    shopName = p.shops?.name || 'BillOS';
 
     if (profile.role === 'sales_executive') {
       document.getElementById('loading').style.display = 'none';
@@ -673,6 +678,8 @@
       const qty = parseFloat(document.getElementById('mf-qty').value);
       const rate = parseFloat(document.getElementById('mf-rate').value);
       const mrp = parseFloat(document.getElementById('mf-mrp').value);
+      const margin = parseFloat(document.getElementById('mf-margin').value);
+      const discount = parseFloat(document.getElementById('mf-discount').value);
       const unit = document.getElementById('mf-unit').value;
 
       if (!name || !qty || qty <= 0 || isNaN(rate) || rate < 0) {
@@ -685,9 +692,12 @@
         productId: manualResolved.productId || null,
         name, code, barcode, vendor, qty, rate,
         mrp: isNaN(mrp) ? rate : mrp,
+        margin: isNaN(margin) ? 0 : margin,
+        discount: isNaN(discount) ? 0 : discount,
         unit
       });
 
+      document.getElementById('mf-discount').value = '';
       manualResolved = null;
       document.getElementById('manual-info-card').classList.remove('show');
       renderManualLines();
@@ -704,16 +714,17 @@
     let total = 0;
     wrap.innerHTML = `
       <table class="lines-table">
-        <thead><tr><th>Product</th><th>Qty</th><th>Rate</th><th>MRP</th><th>Vendor</th><th>Total</th><th></th></tr></thead>
+        <thead><tr><th>Product</th><th>Qty</th><th>Rate</th><th>MRP</th><th>Discount</th><th>Vendor</th><th>Total</th><th></th></tr></thead>
         <tbody>
           ${manualLines.map((l, i) => {
-            const lineTotal = l.qty * l.rate;
+            const lineTotal = l.qty * l.rate - (l.discount || 0);
             total += lineTotal;
             return `<tr>
               <td>${l.name}${l.isNew ? ' <span style="color:#8B5CF6;font-size:10px;font-weight:800;">NEW</span>' : ''}<div style="font-size:10.5px;color:var(--muted);">#${l.code || '—'}</div></td>
               <td>${l.qty} ${l.unit}</td>
               <td>৳${l.rate.toFixed(2)}</td>
               <td>৳${l.mrp.toFixed(2)}</td>
+              <td>৳${(l.discount || 0).toFixed(2)}</td>
               <td>${l.vendor || '—'}</td>
               <td>৳${lineTotal.toFixed(2)}</td>
               <td><button type="button" class="rm-btn" data-idx="${i}">✕</button></td>
@@ -743,7 +754,7 @@
   // EXCEL MODE
   // ============================================================
   function makeEmptyRow() {
-    return { mode: null, resolvedProductId: null, isNew: false, name: '', code: '', barcode: '', qty: '', rate: '', mrp: '', margin: '', vendor: '' };
+    return { mode: null, resolvedProductId: null, isNew: false, name: '', code: '', barcode: '', qty: '', rate: '', mrp: '', margin: '', discount: '', vendor: '' };
   }
 
   function resetExcelGrid() {
@@ -779,8 +790,9 @@
         <td><input type="number" class="grn-input" data-row="${i}" data-col="rate" value="${row.rate}" min="0" step="0.01" ${row.mode ? '' : 'disabled'}></td>
         <td><input type="number" class="grn-input" data-row="${i}" data-col="mrp" value="${row.mrp}" min="0" step="0.01" ${row.mode ? '' : 'disabled'}></td>
         <td><input type="number" class="grn-input" data-row="${i}" data-col="margin" value="${row.margin}" min="0" step="0.01" placeholder="%" ${row.mode ? '' : 'disabled'}></td>
+        <td><input type="number" class="grn-input" data-row="${i}" data-col="discount" value="${row.discount}" min="0" step="0.01" placeholder="0" ${row.mode ? '' : 'disabled'}></td>
         <td><select class="grn-input grn-vendor-select" data-row="${i}" data-col="vendor" ${row.mode ? '' : 'disabled'}>${vendorOptionsHtml(row.vendor)}</select></td>
-        <td class="line-total-cell">৳${((parseFloat(row.qty) || 0) * (parseFloat(row.rate) || 0)).toFixed(2)}</td>
+        <td class="line-total-cell">৳${(((parseFloat(row.qty) || 0) * (parseFloat(row.rate) || 0)) - (parseFloat(row.discount) || 0)).toFixed(2)}</td>
         <td><button type="button" class="grn-row-remove" data-row="${i}">✕</button></td>
       </tr>
     `).join('');
@@ -868,7 +880,7 @@
       } else {
         input.addEventListener('change', () => {
           grnRows[r][col] = input.value;
-          if (col === 'qty') updateLineTotalCell(r);
+          if (col === 'qty' || col === 'discount') updateLineTotalCell(r);
         });
       }
     });
@@ -967,13 +979,13 @@
   function updateLineTotalCell(r) {
     const row = document.querySelector(`tr[data-row="${r}"]`);
     if (!row) return;
-    const total = (parseFloat(grnRows[r].qty) || 0) * (parseFloat(grnRows[r].rate) || 0);
+    const total = (parseFloat(grnRows[r].qty) || 0) * (parseFloat(grnRows[r].rate) || 0) - (parseFloat(grnRows[r].discount) || 0);
     row.querySelector('.line-total-cell').textContent = '৳' + total.toFixed(2);
     updateExcelTotal();
   }
 
   function updateExcelTotal() {
-    const total = grnRows.reduce((sum, r) => sum + (parseFloat(r.qty) || 0) * (parseFloat(r.rate) || 0), 0);
+    const total = grnRows.reduce((sum, r) => sum + (parseFloat(r.qty) || 0) * (parseFloat(r.rate) || 0) - (parseFloat(r.discount) || 0), 0);
     document.getElementById('excel-total').textContent = '৳' + total.toFixed(2);
   }
 
@@ -1008,7 +1020,8 @@
       .map(r => ({
         isNew: r.isNew, productId: r.resolvedProductId, name: r.name, code: r.code,
         barcode: r.barcode, vendor: r.vendor || document.getElementById('grn-vendor').value.trim(),
-        qty: parseFloat(r.qty), rate: parseFloat(r.rate), mrp: parseFloat(r.mrp) || parseFloat(r.rate), unit: 'pcs'
+        qty: parseFloat(r.qty), rate: parseFloat(r.rate), mrp: parseFloat(r.mrp) || parseFloat(r.rate),
+        margin: parseFloat(r.margin) || 0, discount: parseFloat(r.discount) || 0, unit: 'pcs'
       }));
 
     if (!validLines.length) { showToast('Fill in at least one complete row'); return; }
@@ -1029,7 +1042,7 @@
     const grnNumber = document.getElementById('grn-number').value;
     const grnDate = document.getElementById('grn-date').value || todayStr();
     const defaultVendor = document.getElementById('grn-vendor').value.trim();
-    const totalAmount = lines.reduce((sum, l) => sum + l.qty * l.rate, 0);
+    const totalAmount = lines.reduce((sum, l) => sum + l.qty * l.rate - (l.discount || 0), 0);
 
     const { data: grn, error: grnError } = await sb
       .from('grns')
@@ -1055,6 +1068,8 @@
 
     for (const l of lines) {
       let productId = l.productId;
+      const discount = l.discount || 0;
+      const lineTotal = l.qty * l.rate - discount;
 
       if (l.isNew) {
         const { data: newProduct, error: newErr } = await sb
@@ -1081,11 +1096,16 @@
 
       await sb.from('grn_items').insert({
         grn_id: grn.id, product_id: productId, product_name: l.name,
-        quantity: l.qty, cost_price: l.rate, line_total: l.qty * l.rate,
-        supplier_name: l.vendor || defaultVendor, barcode: l.barcode || null, mrp: l.mrp
+        quantity: l.qty, cost_price: l.rate, line_total: lineTotal,
+        supplier_name: l.vendor || defaultVendor, barcode: l.barcode || null, mrp: l.mrp,
+        discount: discount
       });
 
-      pdfLines.push({ name: l.name, code: l.code, qty: l.qty, rate: l.rate, mrp: l.mrp, vendor: l.vendor || defaultVendor, total: l.qty * l.rate });
+      const margin = l.margin || (l.mrp ? (((l.mrp - l.rate) / l.mrp) * 100) : 0);
+      pdfLines.push({
+        name: l.name, code: l.code, barcode: l.barcode, qty: l.qty, rate: l.rate, mrp: l.mrp,
+        margin, discount, vendor: l.vendor || defaultVendor, total: lineTotal
+      });
     }
 
     btnEl.disabled = false; btnEl.textContent = 'Saved!';
@@ -1118,50 +1138,119 @@
   function downloadGrnPdf({ grnNumber, grnDate, vendor, totalAmount, lines }) {
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF();
+    const pageWidth = doc.internal.pageSize.getWidth();
 
+    // ---- Header ----
     doc.setFontSize(16);
-    doc.text('Goods Receipt Note (GRN)', 14, 18);
-    doc.setFontSize(10);
-    doc.text('Generated by BillOS', 14, 25);
-
-    doc.setFontSize(11);
-    doc.text('GRN Number: ' + grnNumber, 14, 36);
-    doc.text('Date: ' + grnDate, 14, 43);
-    doc.text('Vendor: ' + (vendor || '—'), 14, 50);
-
-    let y = 64;
+    doc.setFont(undefined, 'bold');
+    doc.text(shopName, 14, 18);
+    doc.setFont(undefined, 'normal');
     doc.setFontSize(8.5);
-    doc.text('Product', 14, y);
-    doc.text('Code', 78, y);
-    doc.text('Qty', 105, y);
-    doc.text('Rate', 122, y);
-    doc.text('MRP', 142, y);
-    doc.text('Vendor', 162, y);
-    doc.text('Total', 184, y);
-    y += 4;
-    doc.line(14, y, 196, y);
+    doc.text('Generated by BillOS', 14, 24);
+
+    doc.setFontSize(13);
+    doc.setFont(undefined, 'bold');
+    doc.text('GOODS RECEIPT NOTE', pageWidth - 14, 18, { align: 'right' });
+    doc.setFont(undefined, 'normal');
+    doc.setFontSize(9);
+    doc.text('GRN No: ' + grnNumber, pageWidth - 14, 25, { align: 'right' });
+    doc.text('Date: ' + grnDate, pageWidth - 14, 30, { align: 'right' });
+
+    let y = 38;
+    doc.setDrawColor(210);
+    doc.line(14, y, pageWidth - 14, y);
     y += 8;
 
-    lines.forEach(line => {
-      if (y > 275) { doc.addPage(); y = 20; }
-      doc.text(String(line.name).slice(0, 28), 14, y);
-      doc.text(String(line.code || '—').slice(0, 12), 78, y);
-      doc.text(String(line.qty), 105, y);
-      doc.text('৳' + Number(line.rate).toFixed(2), 122, y);
-      doc.text('৳' + Number(line.mrp).toFixed(2), 142, y);
-      doc.text(String(line.vendor || '—').slice(0, 12), 162, y);
-      doc.text('৳' + Number(line.total).toFixed(2), 184, y);
+    // ---- Single vendor shown once in header; mixed vendors get their own column ----
+    const vendorNames = [...new Set(lines.map(l => l.vendor || vendor || '—').filter(Boolean))];
+    const singleVendor = vendorNames.length <= 1 ? (vendorNames[0] || vendor || '—') : null;
+
+    if (singleVendor) {
+      doc.setFontSize(10);
+      doc.setFont(undefined, 'bold');
+      doc.text('Vendor:', 14, y);
+      doc.setFont(undefined, 'normal');
+      doc.text(singleVendor, 32, y);
       y += 8;
+    }
+
+    // ---- Table: Barcode → Code → Name → Qty → Rate → MRP → Margin → Discount → Total
+    //      (Vendor column only appears when the GRN mixes multiple vendors) ----
+    const columns = ['Barcode', 'Code', 'Product Name', 'Qty', 'Rate', 'MRP', 'Margin %', 'Discount', 'Total'];
+    if (!singleVendor) columns.unshift('Vendor');
+    const textColCount = singleVendor ? 3 : 4; // how many leading columns are left-aligned text
+
+    const body = lines.map(l => {
+      const row = [
+        l.barcode || '-',
+        l.code || '-',
+        l.name,
+        String(l.qty),
+        Number(l.rate).toFixed(2),
+        Number(l.mrp).toFixed(2),
+        Number(l.margin || 0).toFixed(1),
+        Number(l.discount || 0).toFixed(2),
+        Number(l.total).toFixed(2)
+      ];
+      if (!singleVendor) row.unshift(l.vendor || vendor || '-');
+      return row;
     });
 
-    y += 4;
-    doc.line(14, y, 196, y);
-    y += 8;
-    doc.setFontSize(12);
-    doc.text('Total: ৳' + Number(totalAmount).toFixed(2), 160, y);
+    doc.autoTable({
+      startY: y,
+      head: [columns],
+      body: body,
+      styles: { fontSize: 8, cellPadding: 3, halign: 'right' },
+      headStyles: { fillColor: [34, 197, 94], halign: 'right', fontStyle: 'bold' },
+      didParseCell: function (data) {
+        if (data.column.index < textColCount) data.cell.styles.halign = 'left';
+      }
+    });
+
+    let finalY = doc.lastAutoTable.finalY + 10;
+    const subtotal = lines.reduce((s, l) => s + l.qty * l.rate, 0);
+    const discountTotal = lines.reduce((s, l) => s + (l.discount || 0), 0);
+
+    if (finalY > 250) { doc.addPage(); finalY = 20; }
+
+    doc.setFontSize(9);
+    doc.text('Sub Total:', pageWidth - 60, finalY);
+    doc.text(subtotal.toFixed(2), pageWidth - 14, finalY, { align: 'right' });
+    finalY += 6;
+    doc.text('Discount:', pageWidth - 60, finalY);
+    doc.text(discountTotal.toFixed(2), pageWidth - 14, finalY, { align: 'right' });
+    finalY += 7;
+    doc.setFont(undefined, 'bold');
+    doc.setFontSize(11);
+    doc.text('Net Amount:', pageWidth - 60, finalY);
+    doc.text(Number(totalAmount).toFixed(2), pageWidth - 14, finalY, { align: 'right' });
+    doc.setFont(undefined, 'normal');
+
+    // ---- Signature blocks ----
+    finalY += 26;
+    if (finalY > 260) { doc.addPage(); finalY = 30; }
+    const sigLabels = ['Received By', 'Store Manager', 'Purchase Manager', 'Authorized'];
+    const sigWidth = (pageWidth - 28) / sigLabels.length;
+    sigLabels.forEach((label, i) => {
+      const x1 = 14 + i * sigWidth + 6;
+      const x2 = 14 + (i + 1) * sigWidth - 6;
+      doc.setDrawColor(130);
+      doc.line(x1, finalY, x2, finalY);
+      doc.setFontSize(8);
+      doc.setTextColor(90);
+      doc.text(label, (x1 + x2) / 2, finalY + 5, { align: 'center' });
+      doc.setTextColor(0);
+    });
+
+    // ---- Footer ----
+    doc.setFontSize(7);
+    doc.setTextColor(150);
+    doc.text('Generated by BillOS', 14, 290);
+    doc.setTextColor(0);
 
     doc.save(grnNumber + '.pdf');
   }
+
 
   // ============================================================
   // REPRINT HISTORY
@@ -1253,10 +1342,16 @@
         btn.disabled = true; btn.textContent = 'Loading...';
         const { data: items } = await sb.from('grn_items').select('*').eq('grn_id', btn.dataset.id);
         btn.disabled = false; btn.textContent = '🖨️ Print';
-        const lines = (items || []).map(it => ({
-          name: it.product_name, code: '', qty: it.quantity, rate: it.cost_price,
-          mrp: it.mrp || it.cost_price, vendor: it.supplier_name, total: it.line_total
-        }));
+        const lines = (items || []).map(it => {
+          const mrp = it.mrp || it.cost_price;
+          const rate = it.cost_price;
+          const margin = mrp ? ((mrp - rate) / mrp) * 100 : 0;
+          return {
+            name: it.product_name, code: '', barcode: it.barcode || '',
+            qty: it.quantity, rate, mrp, margin, discount: it.discount || 0,
+            vendor: it.supplier_name, total: it.line_total
+          };
+        });
         downloadGrnPdf({ grnNumber: btn.dataset.num, grnDate: btn.dataset.date, vendor: btn.dataset.vendor, totalAmount: btn.dataset.total, lines });
       });
     });

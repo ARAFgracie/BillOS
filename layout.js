@@ -13,7 +13,7 @@
   const navItems = [
     { icon: "⌂", label: "Dashboard", href: "dashboard.html" },
     { icon: "▣", label: "POS", href: "billing.html" },
-    { icon: "🧾", label: "Sales", href: "bills.html" },
+    { icon: "🧾", label: "Bills", href: "bills.html" },
     { icon: "📦", label: "Products", children: [
         { label: "Barcode Print", href: "product-barcode.html" },
         { label: "Price / Code / Name", href: "product-edit.html" }
@@ -44,11 +44,13 @@
     clearTimeout(closeTimer);
     sidebarEl.classList.add("open");
     backdropEl.classList.add("open");
+    document.body.style.overflow = "hidden";
   }
 
   function closeDrawer() {
     sidebarEl.classList.remove("open");
     backdropEl.classList.remove("open");
+    document.body.style.overflow = "";
   }
 
   function scheduleClose() {
