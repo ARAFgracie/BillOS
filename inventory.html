@@ -297,6 +297,14 @@
     await loadProducts();
     document.getElementById('loading').style.display = 'none';
     document.getElementById('app').style.display = 'block';
+
+    const q = new URLSearchParams(window.location.search).get('q');
+    if (q) {
+      const searchInput = document.getElementById('search');
+      searchInput.value = q;
+      searchInput.dispatchEvent(new Event('input'));
+      setTimeout(() => searchInput.scrollIntoView({ behavior: 'smooth', block: 'center' }), 100);
+    }
   }
 
   async function loadProducts() {

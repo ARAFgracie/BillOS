@@ -12,16 +12,25 @@
 
   const navItems = [
     { icon: "⌂", label: "Dashboard", href: "dashboard.html" },
-    { icon: "▣", label: "Billing", href: "billing.html" },
-    { icon: "▤", label: "Inventory", href: "inventory.html" },
-    { icon: "📦", label: "Product", children: [
+    { icon: "▣", label: "POS", href: "billing.html" },
+    { icon: "🧾", label: "Sales", href: "bills.html" },
+    { icon: "📦", label: "Products", children: [
         { label: "Barcode Print", href: "product-barcode.html" },
         { label: "Price / Code / Name", href: "product-edit.html" }
       ]
     },
-    { icon: "🧾", label: "Bills", href: "bills.html" },
-    { icon: "📊", label: "Analytics", href: "analytics.html" },
-    { icon: "▥", label: "Reports", href: "reports.html" }
+    { icon: "▤", label: "Inventory", href: "inventory.html" },
+    { icon: "📥", label: "Purchase", href: "grn.html" },
+    { icon: "👤", label: "Customers", soon: true },
+    { icon: "💸", label: "Expenses", soon: true },
+    { icon: "📊", label: "Reports", children: [
+        { label: "Analytics", href: "analytics.html" },
+        { label: "Sales Reports", href: "reports.html" }
+      ]
+    },
+    { icon: "🧑‍💼", label: "Staff", soon: true },
+    { icon: "🏬", label: "Branches", soon: true },
+    { icon: "⚙", label: "Settings", soon: true }
   ];
 
   function getCurrentPage() {
@@ -107,6 +116,15 @@
               </div>
             `;
           }
+          if (item.soon) {
+            return `
+              <div class="app-sidebar-link is-soon" tabindex="-1">
+                <span class="app-sidebar-icon">${item.icon}</span>
+                <span style="flex:1;">${item.label}</span>
+                <span class="app-sidebar-soon-badge">Soon</span>
+              </div>
+            `;
+          }
           return `
             <a
               class="app-sidebar-link ${currentPage === item.href ? "active" : ""}"
@@ -122,6 +140,11 @@
       <div class="app-sidebar-logout" id="sidebarLogout">
         <span class="app-sidebar-icon">↪</span>
         <span>Logout</span>
+      </div>
+
+      <div class="app-sidebar-branch-footer" id="sidebarBranchFooter">
+        <span class="app-sidebar-icon">🏬</span>
+        <span id="sidebarBranchName">—</span>
       </div>
     `;
 
@@ -225,8 +248,28 @@
     window.location.href = "index.html";
   }
 
+  // Populates the "Current Branch" footer using whichever Supabase
+  // client the current page already exposed as window.sb. Retries
+  // briefly since window.sb may not be set the instant this deferred
+  // script runs on every page.
+  function loadBranchName(attemptsLeft) {
+    const nameEl = document.getElementById("sidebarBranchName");
+    if (!nameEl) return;
+    if (!window.sb) {
+      if (attemptsLeft > 0) setTimeout(() => loadBranchName(attemptsLeft - 1), 300);
+      return;
+    }
+    window.sb.auth.getSession().then(({ data: { session } }) => {
+      if (!session) { nameEl.textContent = "Not logged in"; return; }
+      window.sb.from("profiles").select("shops(name)").eq("id", session.user.id).single()
+        .then(({ data }) => { nameEl.textContent = data?.shops?.name || "—"; })
+        .catch(() => { nameEl.textContent = "—"; });
+    }).catch(() => { nameEl.textContent = "—"; });
+  }
+
   function init() {
     createSidebar();
+    loadBranchName(6);
   }
 
   if (document.readyState === "loading") {

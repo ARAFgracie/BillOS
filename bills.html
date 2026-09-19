@@ -193,6 +193,12 @@
         showReceiptForCode(e.target.value);
       }
     });
+
+    const codeParam = new URLSearchParams(window.location.search).get('code');
+    if (codeParam) {
+      document.getElementById('code-input').value = codeParam;
+      showReceiptForCode(codeParam);
+    }
   }
 
   async function loadBills(shopId) {

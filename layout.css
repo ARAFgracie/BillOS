@@ -133,6 +133,23 @@
   }
   .app-sidebar-logout:hover{ background:rgba(220,38,38,0.08); }
 
+  .app-sidebar-link.is-soon{
+    cursor:default; opacity:0.55;
+  }
+  .app-sidebar-link.is-soon:hover{ background:transparent; }
+  .app-sidebar-soon-badge{
+    font-size:9px; font-weight:800; text-transform:uppercase; letter-spacing:0.3px;
+    padding:2px 6px; border-radius:8px;
+    background:var(--amber-bg, rgba(245,158,11,0.15)); color:var(--amber-text, #B45309);
+    flex-shrink:0;
+  }
+
+  .app-sidebar-branch-footer{
+    display:flex; align-items:center; gap:10px;
+    padding:9px 12px; margin-top:6px; border-top:1px solid var(--border);
+    font-size:11.5px; font-weight:600; color:var(--muted);
+  }
+
   /* Mobile bottom navigation is replaced by the drawer on desktop */
   .bottom-nav{ display:none !important; }
 }
