@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BillOS — Bills</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<script src="common.js"></script>
+<link rel="stylesheet" href="layout.css">
+<script src="layout.js" defer></script>
+<style>
+  *{box-sizing:border-box;}
+  body{ margin:0; min-height:100vh; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .topbar{
+    position:relative; z-index:50; will-change:transform;
+    display:flex; align-items:center; justify-content:space-between; padding:14px 20px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.75), rgba(255,255,255,0.45));
+    backdrop-filter:blur(20px) saturate(150%); -webkit-backdrop-filter:blur(20px) saturate(150%);
+    border-bottom:1px solid rgba(255,255,255,0.6);
+  }
+  html[data-theme="dark"] .topbar, html[data-theme="ash"] .topbar{ background:var(--card); }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .logo{ width:38px; height:38px; background:linear-gradient(135deg, var(--blue), #34D399); border-radius:11px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:17px; }
+  .brand-name{ font-size:18px; font-weight:800; }
+  .back-link{ font-size:13px; color:var(--blue); font-weight:700; text-decoration:none; }
+
+  .content{ padding:20px 18px 40px; max-width:1280px; margin:0 auto; }
+  .bills-grid{ display:grid; grid-template-columns:minmax(0,1fr) minmax(0,0.9fr) minmax(0,1.1fr); gap:16px; align-items:start; }
+  @media (max-width:1000px){ .bills-grid{ grid-template-columns:1fr; } }
+  .col-recent{ max-height:calc(100vh - 140px); overflow-y:auto; padding-right:2px; }
+
+  .bill-card{ border-radius:16px; padding:14px; margin-bottom:9px; cursor:pointer; transition:box-shadow .15s ease; }
+  .bill-card:hover{ box-shadow:0 4px 16px rgba(34,197,94,0.14); }
+  .bill-card.selected{ border:1.5px solid var(--blue); }
+  .bill-top{ display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .bill-id{ font-size:12px; color:var(--muted); font-weight:700; }
+  .status-badge{ background:rgba(220,252,231,0.9); color:var(--green); font-size:10.5px; font-weight:800; padding:3px 10px; border-radius:20px; text-transform:capitalize; }
+  .status-badge.void{ background:rgba(220,38,38,0.14); color:var(--error,#DC2626); }
+  .bill-amount{ font-size:20px; font-weight:800; margin-bottom:4px; }
+  .bill-meta{ font-size:11.5px; color:var(--muted); display:flex; gap:12px; flex-wrap:wrap; }
+
+  .search-card{ border-radius:18px; padding:16px; position:sticky; top:14px; }
+  .lookup-row{ display:flex; gap:8px; }
+  .lookup-row input{ flex:1; padding:13px 14px; border-radius:12px; border:1.5px solid var(--border); background:rgba(127,127,127,0.06); color:var(--ink); font-size:16px; outline:none; text-transform:uppercase; }
+  .lookup-row input:focus{ border-color:var(--blue); box-shadow:0 0 0 3px rgba(34,197,94,0.15); }
+  .lookup-row button{ padding:0 18px; border:none; border-radius:12px; background:var(--blue); color:#fff; font-weight:800; font-size:13.5px; cursor:pointer; }
+  .lookup-msg{ font-size:12.5px; padding:8px 10px; border-radius:10px; margin-top:10px; display:none; }
+  .lookup-msg.error{ display:block; background:rgba(220,38,38,0.12); color:var(--error,#DC2626); }
+  .lookup-msg.ok{ display:block; background:rgba(16,185,129,0.12); color:var(--green,#10B981); }
+  .search-hint{ font-size:11px; color:var(--muted); margin-top:10px; }
+
+  .preview-card{ border-radius:18px; padding:14px; position:sticky; top:14px; }
+  .preview-empty{ text-align:center; color:var(--muted); font-size:13px; padding:60px 10px; }
+  .paper{ background:#fff; border-radius:10px; box-shadow:0 6px 24px rgba(0,0,0,0.12); max-width:340px; margin:0 auto; overflow:hidden; }
+  .action-row{ display:flex; gap:8px; margin-top:14px; }
+  .act-btn{ flex:1; padding:12px 0; border-radius:12px; border:1.5px solid var(--border); background:rgba(127,127,127,0.06); color:var(--ink); font-weight:800; font-size:13px; cursor:pointer; }
+  .act-btn.reprint{ border-color:var(--blue); color:var(--blue); }
+  .act-btn.edit{ border-color:#8B5CF6; color:#8B5CF6; }
+  .act-btn.void{ border-color:var(--error,#DC2626); color:var(--error,#DC2626); }
+  .act-btn:disabled{ opacity:.4; cursor:not-allowed; }
+
+  .empty-card{ border-radius:16px; padding:24px; text-align:center; color:var(--muted); font-size:13px; }
+
+  .modal-overlay{ position:fixed; inset:0; background:rgba(20,10,12,0.5); backdrop-filter:blur(4px); display:none; align-items:center; justify-content:center; z-index:80; padding:20px; }
+  .modal-overlay.open{ display:flex; }
+  .void-card{ width:min(380px,100%); border-radius:20px; padding:22px; background:linear-gradient(160deg, rgba(254,226,226,0.95), rgba(255,255,255,0.92) 60%); border:2px solid rgba(220,38,38,0.55); box-shadow:0 24px 60px rgba(220,38,38,0.28); }
+  html[data-theme="dark"] .void-card, html[data-theme="ash"] .void-card{ background:linear-gradient(160deg, rgba(90,24,30,0.95), rgba(24,16,20,0.95) 70%); }
+  .void-card h3{ margin:0 0 6px; color:var(--error,#DC2626); }
+  .void-card p{ font-size:12.5px; color:var(--muted); margin:0 0 14px; }
+  .void-card input{ width:100%; padding:12px 14px; border-radius:12px; border:1.5px solid rgba(220,38,38,0.5); background:rgba(255,255,255,0.7); color:#111; font-size:15px; outline:none; margin-bottom:10px; }
+  .void-card .v-btns{ display:flex; gap:10px; }
+  .void-card button{ flex:1; padding:12px 0; border-radius:12px; font-weight:800; font-size:14px; cursor:pointer; border:2px solid var(--border); background:transparent; color:var(--ink); }
+  .void-card button.danger{ background:var(--error,#DC2626); border-color:var(--error,#DC2626); color:#fff; }
+  .void-msg{ font-size:12px; color:var(--error,#DC2626); font-weight:700; min-height:16px; margin-bottom:6px; }
+  .loading{ text-align:center; padding:60px 20px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<div id="loading" class="loading">Loading BillOS...</div>
+
+<div id="app" style="display:none;">
+  <div class="topbar">
+    <div class="brand"><div class="logo">B</div><div class="brand-name">BillOS</div></div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <a href="dashboard.html" class="back-link">← Dashboard</a>
+      <div class="theme-switcher">
+        <div class="theme-toggle glass" id="theme-toggle" onclick="toggleThemeMenu()">🎨</div>
+        <div class="theme-menu glass" id="theme-menu"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+    <div class="bills-grid">
+      <div class="col-recent"><div id="bills-list"></div></div>
+
+      <div class="search-card glass">
+        <div class="lookup-row">
+          <input type="text" id="code-input" placeholder="Bill code, e.g. D19501BE" autocomplete="off">
+          <button type="button" id="code-search-btn">View</button>
+        </div>
+        <div class="lookup-msg" id="lookup-msg"></div>
+        <div class="search-hint">Paste or type a bill code and press Enter. Tap any recent bill to preview it.</div>
+      </div>
+
+      <div class="preview-card glass">
+        <div id="preview-area"><div class="preview-empty">No bill selected.</div></div>
+        <div class="action-row" id="action-row" style="display:none;">
+          <button type="button" class="act-btn reprint" id="btn-reprint">Reprint</button>
+          <button type="button" class="act-btn edit" id="btn-edit">Edit</button>
+          <button type="button" class="act-btn void" id="btn-void">Void</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="void-overlay">
+  <div class="void-card">
+    <h3>Void this bill?</h3>
+    <p>The sale is cancelled and its items go back into stock. Enter your account password to confirm.</p>
+    <input type="password" id="void-pass" placeholder="Account password" autocomplete="off">
+    <div class="void-msg" id="void-msg"></div>
+    <div class="v-btns">
+      <button type="button" id="void-cancel">Cancel</button>
+      <button type="button" class="danger" id="void-confirm">Void Bill</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SUPABASE_URL = "https://ektdcnvraluuwxmqhjvj.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_yTDG8ujXgVE81BNAvPvZlw_tlbfKNTm";
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window.sb = sb;
+
+  const RECENT_LIMIT = 15;
+  let profile = null, shopName = 'BillOS', userEmail = null;
+  let recentBills = [];
+  let searchPool = null;      // lazily loaded larger list used only for code lookups
+  let current = null;         // { bill, items, cashier }
+
+  const code8 = (inv) => inv.id.slice(0, 8).toUpperCase();
+  const isVoid = (inv) => (inv.status || 'completed') === 'void';
+
+  async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { window.location.href = 'index.html'; return; }
+    userEmail = session.user.email || null;
+
+    const { data: p, error } = await sb.from('profiles').select('id, full_name, role, shop_id, shops(name)').eq('id', session.user.id).single();
+    if (error || !p) { document.getElementById('loading').textContent = 'Could not load your profile.'; return; }
+    profile = p;
+    shopName = p.shops?.name || 'BillOS';
+    if (profile.role === 'sales_executive') document.getElementById('btn-void').style.display = 'none';
+
+    await loadRecent();
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+
+    document.getElementById('code-search-btn').addEventListener('click', () => lookup(document.getElementById('code-input').value));
+    document.getElementById('code-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lookup(e.target.value); } });
+    document.getElementById('btn-reprint').addEventListener('click', reprint);
+    document.getElementById('btn-edit').addEventListener('click', editBill);
+    document.getElementById('btn-void').addEventListener('click', openVoid);
+    document.getElementById('void-cancel').addEventListener('click', closeVoid);
+    document.getElementById('void-confirm').addEventListener('click', confirmVoid);
+    document.getElementById('void-pass').addEventListener('keydown', (e) => { if (e.key === 'Enter') confirmVoid(); if (e.key === 'Escape') closeVoid(); });
+
+    const codeParam = new URLSearchParams(window.location.search).get('code');
+    if (codeParam) { document.getElementById('code-input').value = codeParam; lookup(codeParam); }
+  }
+
+  async function loadRecent() {
+    const container = document.getElementById('bills-list');
+    const { data, error } = await sb.from('invoices').select('*').eq('shop_id', profile.shop_id).order('created_at', { ascending: false }).limit(RECENT_LIMIT);
+    if (error) { container.innerHTML = '<div class="empty-card glass">Could not load bills.</div>'; return; }
+    recentBills = data || [];
+    if (!recentBills.length) { container.innerHTML = '<div class="empty-card glass">No bills yet. Completed sales will show up here.</div>'; return; }
+    container.innerHTML = recentBills.map(inv => {
+      const date = new Date(inv.created_at).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      return `
+        <div class="bill-card glass" id="card-${code8(inv)}" data-id="${inv.id}">
+          <div class="bill-top">
+            <div class="bill-id">#${code8(inv)}</div>
+            <div class="status-badge${isVoid(inv) ? ' void' : ''}">${isVoid(inv) ? 'void' : 'completed'}</div>
+          </div>
+          <div class="bill-amount">৳${Number(inv.total_amount).toFixed(2)}</div>
+          <div class="bill-meta"><span>${BillOS.paymentSummaryLabel(inv)}</span><span>${date}</span></div>
+        </div>`;
+    }).join('');
+    container.querySelectorAll('.bill-card').forEach(el => el.addEventListener('click', () => {
+      const inv = recentBills.find(b => b.id === el.dataset.id);
+      document.getElementById('code-input').value = code8(inv);
+      showBill(inv);
+    }));
+  }
+
+  function setMsg(text, kind) {
+    const el = document.getElementById('lookup-msg');
+    el.textContent = text || ''; el.className = 'lookup-msg' + (text ? ' ' + kind : '');
+  }
+
+  async function lookup(raw) {
+    const code = (raw || '').trim().toUpperCase();
+    if (!code) { setMsg('Enter a bill code first.', 'error'); return; }
+    let bill = recentBills.find(b => code8(b) === code);
+    if (!bill) {
+      // Older than the 15 shown: search a larger pool of recent invoices
+      if (!searchPool) {
+        const { data } = await sb.from('invoices').select('*').eq('shop_id', profile.shop_id).order('created_at', { ascending: false }).limit(5000);
+        searchPool = data || [];
+      }
+      bill = searchPool.find(b => code8(b) === code);
+    }
+    if (!bill) { setMsg('No bill found with that code.', 'error'); return; }
+    setMsg('', '');
+    showBill(bill);
+  }
+
+  async function showBill(bill) {
+    document.querySelectorAll('.bill-card').forEach(c => c.classList.remove('selected'));
+    const card = document.getElementById('card-' + code8(bill));
+    if (card) card.classList.add('selected');
+
+    document.getElementById('preview-area').innerHTML = '<div class="preview-empty">Loading receipt...</div>';
+    const [{ data: items }, { data: cashierRow }] = await Promise.all([
+      sb.from('invoice_items').select('product_id, quantity, unit_price, line_total, products(name, unit, price)').eq('invoice_id', bill.id),
+      bill.created_by ? sb.from('profiles').select('full_name').eq('id', bill.created_by).maybeSingle() : Promise.resolve({ data: null })
+    ]);
+    current = { bill, items: items || [], cashier: cashierRow?.full_name || 'Staff' };
+    renderPreview();
+  }
+
+  function receiptData() {
+    const { bill, items, cashier } = current;
+    const lines = items.map(it => ({
+      name: it.products?.name || 'Unknown item', qty: Number(it.quantity), unit: it.products?.unit || '',
+      price: Number(it.unit_price), total: Number(it.line_total)
+    }));
+    return {
+      shopName, billNo: code8(bill), date: bill.created_at, cashier, items: lines,
+      subtotal: Number(bill.total_amount), discount: 0, total: Number(bill.total_amount),
+      payments: BillOS.parsePayments(bill), voided: isVoid(bill)
+    };
+  }
+
+  function renderPreview() {
+    document.getElementById('preview-area').innerHTML = '<div class="paper">' + BillOS.receiptHtml(receiptData()) + '</div>';
+    document.getElementById('action-row').style.display = 'flex';
+    const voided = isVoid(current.bill);
+    document.getElementById('btn-edit').disabled = voided;
+    document.getElementById('btn-void').disabled = voided;
+  }
+
+  function reprint() { if (current) BillOS.printReceipt(receiptData()); }
+
+  function editBill() {
+    if (!current || isVoid(current.bill)) return;
+    const cartData = current.items.filter(i => i.product_id).map(i => ({ productId: i.product_id, qty: Number(i.quantity) }));
+    if (!cartData.length) { setMsg('No items found to load into Billing.', 'error'); return; }
+    sessionStorage.setItem('billos-resume-cart', JSON.stringify({ invoiceId: current.bill.id, items: cartData }));
+    window.location.href = 'billing.html?resume=1';
+  }
+
+  function openVoid() {
+    if (!current || isVoid(current.bill)) return;
+    document.getElementById('void-pass').value = '';
+    document.getElementById('void-msg').textContent = '';
+    document.getElementById('void-overlay').classList.add('open');
+    setTimeout(() => document.getElementById('void-pass').focus(), 40);
+  }
+  function closeVoid() { document.getElementById('void-overlay').classList.remove('open'); }
+
+  async function confirmVoid() {
+    const msg = document.getElementById('void-msg');
+    const btn = document.getElementById('void-confirm');
+    const password = document.getElementById('void-pass').value;
+    if (!userEmail || !password) { msg.textContent = 'Enter your account password.'; return; }
+    btn.disabled = true; btn.textContent = 'Checking...';
+
+    const { error: authErr } = await sb.auth.signInWithPassword({ email: userEmail, password });
+    if (authErr) { btn.disabled = false; btn.textContent = 'Void Bill'; msg.textContent = 'Wrong password.'; return; }
+
+    const bill = current.bill;
+    const { data: upd, error: upErr } = await sb.from('invoices')
+      .update({ status: 'void', voided_at: new Date().toISOString(), voided_by: profile.id })
+      .eq('id', bill.id).neq('status', 'void').select();
+    if (upErr) {
+      btn.disabled = false; btn.textContent = 'Void Bill';
+      msg.textContent = upErr.message.includes('status') || upErr.message.includes('column')
+        ? 'Run fix-void-schema.sql in Supabase first, then try again.' : 'Failed: ' + upErr.message;
+      return;
+    }
+    if (!upd || !upd.length) { btn.disabled = false; btn.textContent = 'Void Bill'; msg.textContent = 'Could not void (already void or no permission).'; return; }
+
+    // Put the sold quantities back into stock
+    const ids = current.items.map(i => i.product_id).filter(Boolean);
+    if (ids.length) {
+      const { data: fresh } = await sb.from('products').select('id, stock_quantity').in('id', ids);
+      const map = {}; (fresh || []).forEach(r => { map[r.id] = Number(r.stock_quantity); });
+      for (const it of current.items) {
+        if (map[it.product_id] === undefined) continue;
+        await sb.from('products').update({ stock_quantity: map[it.product_id] + Number(it.quantity) }).eq('id', it.product_id);
+        map[it.product_id] += Number(it.quantity);
+      }
+    }
+
+    btn.disabled = false; btn.textContent = 'Void Bill';
+    closeVoid();
+    bill.status = 'void';
+    await loadRecent();
+    searchPool = null;
+    renderPreview();
+    const card = document.getElementById('card-' + code8(bill));
+    if (card) card.classList.add('selected');
+  }
+
+  init();
+</script>
+
+</body>
+</html>

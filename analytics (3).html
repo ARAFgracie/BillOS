@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BillOS — Analytics</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<link rel="stylesheet" href="theme.css">
+<script src="theme.js"></script>
+<link rel="stylesheet" href="layout.css">
+<script src="layout.js" defer></script>
+<style>
+  *{box-sizing:border-box;}
+  body{ margin:0; min-height:100vh; font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  .topbar{
+    position:relative; z-index:50;
+    will-change:transform;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:14px 20px;
+    background:linear-gradient(180deg, rgba(255,255,255,0.75), rgba(255,255,255,0.45));
+    backdrop-filter:blur(20px) saturate(150%); -webkit-backdrop-filter:blur(20px) saturate(150%);
+    border-bottom:1px solid rgba(255,255,255,0.6);
+  }
+  html[data-theme="dark"] .topbar, html[data-theme="ash"] .topbar{ background:var(--card); }
+  .brand{ display:flex; align-items:center; gap:10px; }
+  .logo{ width:38px; height:38px; background:linear-gradient(135deg, var(--blue), #34D399); border-radius:11px; display:flex; align-items:center; justify-content:center; color:#fff; font-weight:800; font-size:17px; }
+  .brand-name{ font-size:18px; font-weight:800; }
+  .back-link{ font-size:13px; color:var(--blue); font-weight:700; text-decoration:none; }
+
+  .content{ padding:20px 18px 60px; max-width:1100px; margin:0 auto; }
+  .content h1{ font-size:21px; margin:0 0 4px; }
+  .content .sub{ font-size:12.5px; color:var(--muted); margin:0 0 16px; }
+
+  .filters{ display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap; }
+  .filter-btn{
+    padding:9px 16px; border-radius:12px; font-weight:700; font-size:12.5px; cursor:pointer; color:var(--muted);
+    border:1px solid var(--border); background:rgba(127,127,127,0.05);
+  }
+  .filter-btn.active{ background:var(--blue); color:#fff; border-color:var(--blue); }
+  .custom-range{ display:none; gap:8px; margin:-8px 0 16px; align-items:center; flex-wrap:wrap; }
+  .custom-range.show{ display:flex; }
+  .custom-range input{ padding:8px 10px; border-radius:9px; border:1px solid var(--border); background:rgba(127,127,127,0.05); color:var(--ink); font-size:12.5px; }
+  .custom-range button{ padding:8px 15px; border-radius:9px; border:none; background:var(--blue); color:#fff; font-weight:700; font-size:12.5px; cursor:pointer; }
+
+  .stat-row{ display:grid; grid-template-columns:repeat(4, 1fr); gap:10px; margin-bottom:18px; }
+  @media (max-width:700px){ .stat-row{ grid-template-columns:1fr 1fr; } }
+  .stat{ border-radius:14px; padding:14px; }
+  .stat .label{ font-size:10px; color:var(--muted); margin-bottom:3px; text-transform:uppercase; }
+  .stat .num{ font-size:17px; font-weight:800; }
+
+  .tabs{ display:flex; gap:6px; margin-bottom:16px; flex-wrap:wrap; }
+  .tab{ padding:8px 14px; border-radius:10px; font-size:12px; font-weight:700; cursor:pointer; border:1px solid var(--border); color:var(--muted); background:rgba(127,127,127,0.04); }
+  .tab.active{ background:#8B5CF6; color:#fff; border-color:#8B5CF6; }
+
+  .panel{ display:none; }
+  .panel.show{ display:block; }
+  .section-card{ border-radius:18px; padding:18px; margin-bottom:16px; }
+  .section-title{ font-size:14.5px; font-weight:800; margin-bottom:4px; }
+  .section-sub{ font-size:11.5px; color:var(--muted); margin-bottom:14px; }
+
+  .sort-row{ display:flex; gap:6px; margin-bottom:12px; flex-wrap:wrap; }
+  .sort-btn{ padding:6px 12px; border-radius:8px; font-size:11px; font-weight:700; cursor:pointer; border:1px solid var(--border); color:var(--muted); }
+  .sort-btn.active{ background:rgba(139,92,246,0.14); color:#8B5CF6; border-color:#8B5CF6; }
+
+  .mini-table{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  .mini-table th{ text-align:left; font-size:9.5px; font-weight:800; text-transform:uppercase; color:var(--muted); padding:7px 6px; border-bottom:2px solid var(--border); white-space:nowrap; }
+  .mini-table td{ padding:8px 6px; border-bottom:1px solid var(--border); white-space:nowrap; }
+  .mini-table-wrap{ overflow-x:auto; }
+  .num-cell{ text-align:right; }
+  .rank-cell{ color:var(--muted); font-weight:700; }
+  .profit-pos{ color:var(--green,#10B981); }
+
+  .chart-wrap{ position:relative; margin-top:6px; }
+  .chart-wrap svg{ width:100%; height:150px; display:block; }
+  .chart-empty, .dash-empty{ text-align:center; color:var(--muted); font-size:12.5px; padding:30px 0; }
+
+  .heat-grid{ display:grid; grid-template-columns:repeat(7, 1fr); gap:5px; margin-top:8px; }
+  .heat-cell{ aspect-ratio:1; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:9.5px; font-weight:700; color:#fff; }
+  .heat-label{ font-size:9px; color:var(--muted); text-align:center; margin-top:3px; }
+
+  .bracket-row{ margin-bottom:12px; }
+  .bracket-label{ display:flex; justify-content:space-between; font-size:12px; margin-bottom:5px; }
+  .bracket-label .bl-name{ font-weight:700; }
+  .bracket-label .bl-value{ color:#8B5CF6; font-weight:800; }
+  .bracket-track{ height:9px; border-radius:6px; background:rgba(127,127,127,0.12); overflow:hidden; }
+  .bracket-fill{ height:100%; border-radius:6px; background:linear-gradient(90deg, #8B5CF6, #C4B5FD); }
+
+  .loading, .no-access{ text-align:center; padding:60px 20px; color:var(--muted); }
+</style>
+</head>
+<body>
+
+<div id="loading" class="loading">Loading BillOS...</div>
+
+<div id="app" style="display:none;">
+  <div class="topbar">
+    <div class="brand">
+      <div class="logo">B</div>
+      <div class="brand-name">BillOS</div>
+    </div>
+    <div style="display:flex; align-items:center; gap:12px;">
+      <a href="dashboard.html" class="back-link">← Dashboard</a>
+      <div class="theme-switcher">
+        <div class="theme-toggle glass" id="theme-toggle" onclick="toggleThemeMenu()">🎨</div>
+        <div class="theme-menu glass" id="theme-menu"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="content">
+    <h1>Analytics</h1>
+    <div class="sub">Deep dive by product, vendor, time, and price.</div>
+
+    <div class="filters">
+      <div class="filter-btn glass active" data-range="today">Today</div>
+      <div class="filter-btn glass" data-range="7d">7 Days</div>
+      <div class="filter-btn glass" data-range="30d">30 Days</div>
+      <div class="filter-btn glass" data-range="custom">Custom</div>
+    </div>
+    <div class="custom-range" id="custom-range">
+      <input type="date" id="custom-from"> <span style="color:var(--muted); font-size:12px;">to</span> <input type="date" id="custom-to">
+      <button type="button" id="custom-apply-btn">Apply</button>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat glass"><div class="label">Total Revenue</div><div class="num" id="hd-revenue">৳0</div></div>
+      <div class="stat glass"><div class="label">Total Profit</div><div class="num" id="hd-profit">৳0</div></div>
+      <div class="stat glass"><div class="label">Items Sold</div><div class="num" id="hd-items">0</div></div>
+      <div class="stat glass"><div class="label">Distinct Products Sold</div><div class="num" id="hd-distinct">0</div></div>
+    </div>
+
+    <div class="tabs">
+      <div class="tab active" data-tab="product">📦 Product</div>
+      <div class="tab" data-tab="vendor">🏭 Vendor</div>
+      <div class="tab" data-tab="time">⏱️ Time</div>
+      <div class="tab" data-tab="price">💰 Price</div>
+    </div>
+
+    <!-- PRODUCT -->
+    <div class="panel show" id="panel-product">
+      <div class="section-card glass">
+        <div class="section-title">Product Performance</div>
+        <div class="section-sub">Every product sold in this period, ranked</div>
+        <div class="sort-row">
+          <div class="sort-btn active" data-sort="revenue">By Revenue</div>
+          <div class="sort-btn" data-sort="qty">By Units Sold</div>
+          <div class="sort-btn" data-sort="profit">By Profit</div>
+          <div class="sort-btn" data-sort="margin">By Margin %</div>
+        </div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>#</th><th>Product</th><th class="num-cell">Units</th><th class="num-cell">Revenue</th><th class="num-cell">Cost</th><th class="num-cell">Profit</th><th class="num-cell">Margin</th></tr></thead>
+            <tbody id="product-table-body"></tbody>
+          </table>
+        </div>
+        <div id="product-empty" class="dash-empty" style="display:none;">No sales in this period.</div>
+      </div>
+    </div>
+
+    <!-- VENDOR -->
+    <div class="panel" id="panel-vendor">
+      <div class="section-card glass">
+        <div class="section-title">Vendor Performance</div>
+        <div class="section-sub">Sales from each vendor's products, plus what was purchased from them this period</div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>Vendor</th><th class="num-cell">Products</th><th class="num-cell">Units Sold</th><th class="num-cell">Sales Revenue</th><th class="num-cell">Purchased (GRN)</th></tr></thead>
+            <tbody id="vendor-table-body"></tbody>
+          </table>
+        </div>
+        <div id="vendor-empty" class="dash-empty" style="display:none;">No vendor-tagged products sold in this period.</div>
+      </div>
+    </div>
+
+    <!-- TIME -->
+    <div class="panel" id="panel-time">
+      <div class="section-card glass">
+        <div class="section-title">Daily Trend</div>
+        <div class="chart-wrap" id="time-chart-wrap"></div>
+      </div>
+      <div class="section-card glass">
+        <div class="section-title">By Day of Week</div>
+        <div class="section-sub">Which weekday sells best, this period</div>
+        <div id="dow-list"></div>
+      </div>
+      <div class="section-card glass">
+        <div class="section-title">By Hour of Day</div>
+        <div class="section-sub">Busiest hours, this period</div>
+        <div class="heat-grid" id="hour-heat"></div>
+      </div>
+    </div>
+
+    <!-- PRICE -->
+    <div class="panel" id="panel-price">
+      <div class="section-card glass">
+        <div class="section-title">Revenue by Price Bracket</div>
+        <div class="section-sub">Which price range of products drives the most revenue</div>
+        <div id="price-bracket-list"></div>
+      </div>
+      <div class="section-card glass">
+        <div class="section-title">Margin Leaders</div>
+        <div class="section-sub">Highest and lowest margin products sold this period</div>
+        <div class="mini-table-wrap">
+          <table class="mini-table">
+            <thead><tr><th>Product</th><th class="num-cell">Rate</th><th class="num-cell">MRP</th><th class="num-cell">Margin %</th></tr></thead>
+            <tbody id="margin-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="no-access" class="no-access" style="display:none;"></div>
+
+<script>
+  const SUPABASE_URL = "https://ektdcnvraluuwxmqhjvj.supabase.co";
+  const SUPABASE_ANON_KEY = "sb_publishable_yTDG8ujXgVE81BNAvPvZlw_tlbfKNTm";
+  const { createClient } = supabase;
+  const sb = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  window.sb = sb;
+
+  let profile = null;
+  let shopId = null;
+  let currentRange = 'today';
+  let customFromVal = null, customToVal = null;
+  let periodInvoices = [];
+  let periodItems = [];
+  let periodGrnItems = [];
+  let productSort = 'revenue';
+
+  async function init() {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { window.location.href = 'index.html'; return; }
+
+    const { data: p, error } = await sb.from('profiles').select('id, full_name, role, shop_id').eq('id', session.user.id).single();
+    if (error || !p) { document.getElementById('loading').textContent = 'Could not load your profile.'; return; }
+    profile = p;
+    shopId = p.shop_id;
+
+    if (profile.role === 'sales_executive') {
+      document.getElementById('loading').style.display = 'none';
+      document.getElementById('no-access').textContent = 'Only Owners and Authority can view Analytics.';
+      document.getElementById('no-access').style.display = 'block';
+      return;
+    }
+
+    wireFilters();
+    wireTabs();
+    wireSort();
+
+    await loadPeriod('today');
+
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+  }
+
+  function wireFilters() {
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentRange = btn.dataset.range;
+        document.getElementById('custom-range').classList.toggle('show', currentRange === 'custom');
+        if (currentRange !== 'custom') loadPeriod(currentRange);
+      });
+    });
+    document.getElementById('custom-apply-btn').addEventListener('click', () => {
+      customFromVal = document.getElementById('custom-from').value;
+      customToVal = document.getElementById('custom-to').value;
+      if (customFromVal && customToVal) loadPeriod('custom');
+    });
+  }
+
+  function wireTabs() {
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        tab.classList.add('active');
+        document.querySelectorAll('.panel').forEach(p => p.classList.remove('show'));
+        document.getElementById('panel-' + tab.dataset.tab).classList.add('show');
+      });
+    });
+  }
+
+  function wireSort() {
+    document.querySelectorAll('.sort-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.sort-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        productSort = btn.dataset.sort;
+        renderProductTable();
+      });
+    });
+  }
+
+  function getRangeBounds(range) {
+    const now = new Date();
+    if (range === 'today') return { start: new Date(now.getFullYear(), now.getMonth(), now.getDate()), end: now };
+    if (range === '7d') { const s = new Date(now); s.setDate(s.getDate() - 6); s.setHours(0, 0, 0, 0); return { start: s, end: now }; }
+    if (range === '30d') { const s = new Date(now); s.setDate(s.getDate() - 29); s.setHours(0, 0, 0, 0); return { start: s, end: now }; }
+    if (range === 'custom' && customFromVal && customToVal) return { start: new Date(customFromVal), end: new Date(customToVal + 'T23:59:59') };
+    return { start: new Date(0), end: now };
+  }
+
+  async function loadPeriod(range) {
+    currentRange = range;
+    const { start, end } = getRangeBounds(range);
+
+    const { data: invData } = await sb.from('invoices').select('*')
+      .eq('shop_id', shopId).gte('created_at', start.toISOString()).lte('created_at', end.toISOString());
+    periodInvoices = (invData || []).filter(i => (i.status || 'completed') !== 'void');
+
+    const invoiceIds = periodInvoices.map(i => i.id);
+    if (invoiceIds.length) {
+      const { data: itemsData } = await sb.from('invoice_items')
+        .select('invoice_id, product_id, quantity, unit_price, line_total, products(name, vendor, purchase_rate, price)')
+        .in('invoice_id', invoiceIds);
+      periodItems = itemsData || [];
+    } else {
+      periodItems = [];
+    }
+
+    // grn_items has no created_at of its own, so filter by period via the parent grns row
+    const { data: grnsData } = await sb.from('grns').select('id, created_at, supplier_name').eq('shop_id', shopId).gte('created_at', start.toISOString()).lte('created_at', end.toISOString());
+    const grnIds = (grnsData || []).map(g => g.id);
+    if (grnIds.length) {
+      const { data: giData } = await sb.from('grn_items').select('grn_id, product_name, quantity, line_total, supplier_name').in('grn_id', grnIds);
+      periodGrnItems = giData || [];
+    } else {
+      periodGrnItems = [];
+    }
+
+    renderHeaderStats();
+    renderProductTable();
+    renderVendorTable();
+    renderTimeAnalytics();
+    renderPriceAnalytics();
+  }
+
+  function invoiceProfitTotal() {
+    return periodItems.reduce((s, it) => {
+      const cost = Number(it.products?.purchase_rate) || 0;
+      return s + (Number(it.unit_price) - cost) * Number(it.quantity);
+    }, 0);
+  }
+
+  function renderHeaderStats() {
+    const revenue = periodItems.reduce((s, it) => s + Number(it.line_total), 0);
+    const profit = invoiceProfitTotal();
+    const items = periodItems.reduce((s, it) => s + Number(it.quantity), 0);
+    const distinct = new Set(periodItems.map(it => it.product_id)).size;
+
+    document.getElementById('hd-revenue').textContent = '৳' + revenue.toFixed(0);
+    document.getElementById('hd-profit').textContent = '৳' + profit.toFixed(0);
+    document.getElementById('hd-items').textContent = items.toFixed(items % 1 === 0 ? 0 : 1);
+    document.getElementById('hd-distinct').textContent = distinct;
+  }
+
+  // ============================================================
+  // PRODUCT TAB
+  // ============================================================
+  function productAggregates() {
+    const byProduct = {};
+    periodItems.forEach(it => {
+      const name = it.products?.name || 'Unknown';
+      if (!byProduct[name]) byProduct[name] = { name, qty: 0, revenue: 0, cost: 0 };
+      const cost = Number(it.products?.purchase_rate) || 0;
+      byProduct[name].qty += Number(it.quantity);
+      byProduct[name].revenue += Number(it.line_total);
+      byProduct[name].cost += cost * Number(it.quantity);
+    });
+    return Object.values(byProduct).map(p => ({
+      ...p, profit: p.revenue - p.cost, margin: p.revenue ? ((p.revenue - p.cost) / p.revenue) * 100 : 0
+    }));
+  }
+
+  function renderProductTable() {
+    const rows = productAggregates();
+    const tbody = document.getElementById('product-table-body');
+    const empty = document.getElementById('product-empty');
+    if (!rows.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+    empty.style.display = 'none';
+
+    rows.sort((a, b) => b[productSort] - a[productSort]);
+    tbody.innerHTML = rows.slice(0, 50).map((p, i) => `
+      <tr>
+        <td class="rank-cell">${i + 1}</td>
+        <td>${p.name}</td>
+        <td class="num-cell">${p.qty}</td>
+        <td class="num-cell">৳${p.revenue.toFixed(2)}</td>
+        <td class="num-cell">৳${p.cost.toFixed(2)}</td>
+        <td class="num-cell profit-pos">৳${p.profit.toFixed(2)}</td>
+        <td class="num-cell">${p.margin.toFixed(1)}%</td>
+      </tr>
+    `).join('');
+  }
+
+  // ============================================================
+  // VENDOR TAB
+  // ============================================================
+  function renderVendorTable() {
+    const byVendor = {};
+    periodItems.forEach(it => {
+      const vendor = it.products?.vendor || 'No Vendor';
+      if (!byVendor[vendor]) byVendor[vendor] = { vendor, products: new Set(), qty: 0, revenue: 0, purchased: 0 };
+      byVendor[vendor].products.add(it.products?.name || it.product_id);
+      byVendor[vendor].qty += Number(it.quantity);
+      byVendor[vendor].revenue += Number(it.line_total);
+    });
+    periodGrnItems.forEach(gi => {
+      const vendor = gi.supplier_name || 'No Vendor';
+      if (!byVendor[vendor]) byVendor[vendor] = { vendor, products: new Set(), qty: 0, revenue: 0, purchased: 0 };
+      byVendor[vendor].purchased += Number(gi.line_total);
+    });
+
+    const rows = Object.values(byVendor).sort((a, b) => b.revenue - a.revenue);
+    const tbody = document.getElementById('vendor-table-body');
+    const empty = document.getElementById('vendor-empty');
+    if (!rows.length) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+    empty.style.display = 'none';
+    tbody.innerHTML = rows.map(v => `
+      <tr>
+        <td>${v.vendor}</td>
+        <td class="num-cell">${v.products.size}</td>
+        <td class="num-cell">${v.qty}</td>
+        <td class="num-cell">৳${v.revenue.toFixed(2)}</td>
+        <td class="num-cell">৳${v.purchased.toFixed(2)}</td>
+      </tr>
+    `).join('');
+  }
+
+  // ============================================================
+  // TIME TAB
+  // ============================================================
+  function renderTimeAnalytics() {
+    // Daily trend
+    const wrap = document.getElementById('time-chart-wrap');
+    if (!periodInvoices.length) {
+      wrap.innerHTML = '<div class="chart-empty">No sales in this period.</div>';
+    } else {
+      const { start, end } = getRangeBounds(currentRange);
+      const dayCount = Math.min(60, Math.max(1, Math.round((end - start) / 86400000) + 1));
+      const days = [];
+      for (let i = 0; i < dayCount; i++) { const d = new Date(start); d.setDate(d.getDate() + i); days.push({ date: d, total: 0 }); }
+      periodInvoices.forEach(inv => {
+        const d = new Date(inv.created_at);
+        const bucket = days.find(b => b.date.toDateString() === d.toDateString());
+        if (bucket) bucket.total += Number(inv.total_amount);
+      });
+      const w = 600, h = 150, pad = 10;
+      const max = Math.max(...days.map(d => d.total), 1);
+      const stepX = days.length > 1 ? (w - pad * 2) / (days.length - 1) : 0;
+      const path = days.map((d, i) => {
+        const x = pad + i * stepX;
+        const y = h - pad - (d.total / max) * (h - pad * 2);
+        return (i === 0 ? 'M' : 'L') + x + ',' + y;
+      }).join(' ');
+      wrap.innerHTML = `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><path d="${path}" fill="none" stroke="#8B5CF6" stroke-width="2.5" /></svg>`;
+    }
+
+    // Day of week
+    const dowNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const dowTotals = [0, 0, 0, 0, 0, 0, 0];
+    periodInvoices.forEach(inv => { dowTotals[new Date(inv.created_at).getDay()] += Number(inv.total_amount); });
+    const maxDow = Math.max(...dowTotals, 1);
+    document.getElementById('dow-list').innerHTML = dowNames.map((name, i) => `
+      <div class="bracket-row">
+        <div class="bracket-label"><span class="bl-name">${name}</span><span class="bl-value">৳${dowTotals[i].toFixed(0)}</span></div>
+        <div class="bracket-track"><div class="bracket-fill" style="width:${Math.max(4, (dowTotals[i] / maxDow) * 100)}%;"></div></div>
+      </div>
+    `).join('');
+
+    // Hour of day heatmap
+    const hourTotals = Array(24).fill(0);
+    periodInvoices.forEach(inv => { hourTotals[new Date(inv.created_at).getHours()] += Number(inv.total_amount); });
+    const maxHour = Math.max(...hourTotals, 1);
+    document.getElementById('hour-heat').innerHTML = hourTotals.map((v, h) => {
+      const intensity = v / maxHour;
+      const bg = `rgba(139,92,246,${0.12 + intensity * 0.8})`;
+      return `<div class="heat-cell" style="background:${bg};" title="${h}:00 — ৳${v.toFixed(0)}">${h}</div>`;
+    }).join('');
+  }
+
+  // ============================================================
+  // PRICE TAB
+  // ============================================================
+  function renderPriceAnalytics() {
+    const brackets = [
+      { label: '৳0 – 50', min: 0, max: 50, revenue: 0 },
+      { label: '৳50 – 200', min: 50, max: 200, revenue: 0 },
+      { label: '৳200 – 500', min: 200, max: 500, revenue: 0 },
+      { label: '৳500 – 1000', min: 500, max: 1000, revenue: 0 },
+      { label: '৳1000+', min: 1000, max: Infinity, revenue: 0 },
+    ];
+    periodItems.forEach(it => {
+      const mrp = Number(it.products?.price) || Number(it.unit_price) || 0;
+      const bracket = brackets.find(b => mrp >= b.min && mrp < b.max);
+      if (bracket) bracket.revenue += Number(it.line_total);
+    });
+    const maxB = Math.max(...brackets.map(b => b.revenue), 1);
+    document.getElementById('price-bracket-list').innerHTML = brackets.map(b => `
+      <div class="bracket-row">
+        <div class="bracket-label"><span class="bl-name">${b.label}</span><span class="bl-value">৳${b.revenue.toFixed(0)}</span></div>
+        <div class="bracket-track"><div class="bracket-fill" style="width:${Math.max(4, (b.revenue / maxB) * 100)}%;"></div></div>
+      </div>
+    `).join('');
+
+    // Margin leaders — top 5 and bottom 5 by margin %, among products actually sold
+    const rows = productAggregates().filter(p => p.revenue > 0);
+    const byMargin = [...rows].sort((a, b) => b.margin - a.margin);
+    const top5 = byMargin.slice(0, 5);
+    const bottom5 = byMargin.slice(-5).reverse();
+    const combined = [...top5, ...bottom5];
+
+    document.getElementById('margin-table-body').innerHTML = combined.length ? combined.map(p => {
+      const rate = p.qty ? (p.cost / p.qty) : 0;
+      const mrp = p.qty ? (p.revenue / p.qty) : 0;
+      return `
+        <tr>
+          <td>${p.name}</td>
+          <td class="num-cell">৳${rate.toFixed(2)}</td>
+          <td class="num-cell">৳${mrp.toFixed(2)}</td>
+          <td class="num-cell ${p.margin >= 0 ? 'profit-pos' : ''}">${p.margin.toFixed(1)}%</td>
+        </tr>
+      `;
+    }).join('') : '<tr><td colspan="4" style="text-align:center; color:var(--muted); padding:16px 0;">No sales in this period.</td></tr>';
+  }
+
+  init();
+</script>
+
+</body>
+</html>

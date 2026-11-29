@@ -1,0 +1,301 @@
+/* ============================================================
+   BillOS — Shared Theme System
+   Single source of truth for colors, glass surfaces, and the
+   theme-switcher UI. Every page links this file so a theme
+   change here applies everywhere automatically.
+
+   Themes: light (default) | dark (Navy Glassy) | ash (Ash Gradient)
+   Add a new theme by adding one more html[data-theme="..."] block
+   below, plus a matching entry in THEME_OPTIONS inside theme.js.
+   ============================================================ */
+
+:root{
+  --blue:#22C55E;
+  --blue-dark:#16A34A;
+  --ink:#111827;
+  --muted:#6B7280;
+  --card:#FFFFFF;
+  --border:#E5E7EB;
+  --error:#DC2626;
+  --success:#10B981;
+  --green:#10B981;
+  --amber-bg:#FEF3C7;
+  --amber-text:#B45309;
+  --glass-bg:rgba(255,255,255,0.7);
+  --glass-bg-strong:rgba(255,255,255,0.85);
+  --glass-border:rgba(255,255,255,0.7);
+  --glow:transparent;
+}
+
+html[data-theme="dark"]{
+  --blue:#22C55E;
+  --blue-dark:#16A34A;
+  --ink:#F9FAFB;
+  --muted:#9CA3AF;
+  --card:#111827;
+  --border:#1F2937;
+  --amber-bg:rgba(180,83,9,0.2);
+  --amber-text:#F59E0B;
+  --glass-bg:rgba(255,255,255,0.05);
+  --glass-bg-strong:rgba(255,255,255,0.08);
+  --glass-border:rgba(255,255,255,0.08);
+  --glow:rgba(34,197,94,0.45);
+}
+
+html[data-theme="ash"]{
+  --blue:#34D399;
+  --blue-dark:#22C55E;
+  --ink:#F3F4F6;
+  --muted:#A1A5AC;
+  --card:#1B1D21;
+  --border:rgba(255,255,255,0.08);
+  --amber-bg:rgba(180,83,9,0.2);
+  --amber-text:#F59E0B;
+  --glass-bg:rgba(255,255,255,0.04);
+  --glass-bg-strong:rgba(255,255,255,0.07);
+  --glass-border:rgba(255,255,255,0.07);
+  --glow:rgba(52,211,153,0.35);
+}
+
+/* ---------- Page background ---------- */
+html, body{ margin:0; }
+body{
+  color:var(--ink);
+  transition:background 0.1s ease, color 0.1s ease;
+  /* Space POS light: clean, minimal off-white */
+  background:#F7F9F8;
+}
+html[data-theme="dark"] body{
+  /* Space POS dark: deep near-black, no gradient blobs */
+  background:#0A0F14;
+}
+html[data-theme="ash"] body{
+  background:#111315;
+}
+
+/* ---------- Glass surface (cards, pills, panels) ---------- */
+.glass{
+  background:var(--card);
+  backdrop-filter:blur(20px);
+  -webkit-backdrop-filter:blur(20px);
+  border:1px solid var(--border);
+  box-shadow:0 1px 2px rgba(0,0,0,0.04), 0 8px 24px rgba(0,0,0,0.04);
+  border-radius:20px;
+  transition:background 0.1s ease, border-color 0.1s ease, box-shadow 0.1s ease;
+}
+html[data-theme="dark"] .glass,
+html[data-theme="ash"] .glass{
+  box-shadow:0 1px 2px rgba(0,0,0,0.3), 0 8px 24px rgba(0,0,0,0.35);
+}
+
+/* ---------- Topbar (overridden by specificity, not source order) ---------- */
+html[data-theme="dark"] .topbar,
+html[data-theme="ash"] .topbar{
+  background:var(--card);
+  border-bottom-color:var(--border);
+  box-shadow:none;
+}
+
+/* ---------- Bottom nav / cart bar ---------- */
+html[data-theme="dark"] .bottom-nav,
+html[data-theme="ash"] .bottom-nav,
+html[data-theme="dark"] .cart-bar,
+html[data-theme="ash"] .cart-bar{
+  background:var(--card);
+  border-color:var(--border);
+  box-shadow:0 12px 32px rgba(0,0,0,0.4);
+}
+html[data-theme="dark"] .nav-item.active,
+html[data-theme="ash"] .nav-item.active{
+  background:rgba(34,197,94,0.14);
+  box-shadow:none;
+}
+
+/* ---------- Inputs & search bars ---------- */
+html[data-theme="dark"] input,
+html[data-theme="ash"] input,
+html[data-theme="dark"] select,
+html[data-theme="ash"] select,
+html[data-theme="dark"] .search,
+html[data-theme="ash"] .search{
+  background:rgba(255,255,255,0.04);
+  border-color:var(--border);
+  color:var(--ink);
+}
+
+/* ---------- Theme switcher ---------- */
+.theme-switcher{ position:relative; }
+.theme-toggle{
+  width:34px; height:34px;
+  border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  cursor:pointer;
+  font-size:15px;
+}
+.theme-menu{
+  position:absolute;
+  top:calc(100% + 10px);
+  right:0;
+  min-width:180px;
+  border-radius:18px;
+  padding:6px;
+  display:none;
+  flex-direction:column;
+  gap:2px;
+  z-index:200;
+  box-shadow:0 16px 40px rgba(0,0,0,0.18);
+}
+.theme-menu.open{ display:flex; }
+.theme-option{
+  display:flex; align-items:center; gap:10px;
+  padding:10px 12px;
+  border-radius:12px;
+  font-size:13px; font-weight:600;
+  color:var(--ink);
+  cursor:pointer;
+  transition:background 0.15s ease;
+}
+.theme-option:hover{ background:rgba(127,127,127,0.14); }
+.theme-option.active{ color:var(--blue); background:rgba(34,197,94,0.14); }
+.theme-option .swatch{
+  width:20px; height:20px; border-radius:7px; flex-shrink:0;
+  border:1px solid rgba(127,127,127,0.25);
+}
+
+/* ============================================================
+   Shared loading animation (3-bar equalizer)
+   Added purely via ::before on the existing .loading class, so it
+   works on every page automatically — no page's own local
+   .loading{...} rule defines this pseudo-element, so there's no
+   cascade-order conflict (the same class of bug that caused the
+   sidebar overlap earlier in this project).
+   Uses the site's brand color (var(--blue)) instead of black so it
+   matches whichever theme (White/Dark/Ash) is active.
+
+   NOTE: centering uses "html .loading" (extra element for higher
+   specificity) rather than plain ".loading", because every page
+   still has its own local .loading{...} rule that loads AFTER this
+   file — same specificity would let that later rule silently win
+   and undo the centering, exactly like the earlier sidebar bug.
+   ============================================================ */
+html .loading{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  min-height:100vh;
+}
+.loading::before{
+  content:'';
+  display:block;
+  width:45px;
+  aspect-ratio:.75;
+  margin:0 auto 20px;
+  --c: no-repeat linear-gradient(var(--blue) 0 0);
+  background:
+    var(--c) 0%   50%,
+    var(--c) 50%  50%,
+    var(--c) 100% 50%;
+  animation:l7 1s infinite linear alternate;
+}
+@keyframes l7{
+  0%  {background-size:20% 50% ,20% 50% ,20% 50% }
+  20% {background-size:20% 20% ,20% 50% ,20% 50% }
+  40% {background-size:20% 100%,20% 20% ,20% 50% }
+  60% {background-size:20% 50% ,20% 100%,20% 20% }
+  80% {background-size:20% 50% ,20% 50% ,20% 100%}
+  100%{background-size:20% 50% ,20% 50% ,20% 50% }
+}
+@media (prefers-reduced-motion: reduce){
+  .loading::before{ animation:none; }
+}
+
+/* ============================================================
+   Glassmorphism layer (applies to every page through the shared
+   .glass class, modals and dropdowns). "html" in front raises
+   specificity so each page's own inline rules cannot undo it.
+   ============================================================ */
+body::before{
+  content:''; position:fixed; inset:0; z-index:-1; pointer-events:none;
+  background:
+    radial-gradient(600px 420px at 8% -5%, rgba(34,197,94,0.20), transparent 65%),
+    radial-gradient(560px 420px at 100% 12%, rgba(139,92,246,0.16), transparent 65%),
+    radial-gradient(640px 460px at 50% 112%, rgba(45,212,191,0.16), transparent 65%);
+}
+html[data-theme="dark"] body::before, html[data-theme="ash"] body::before{
+  background:
+    radial-gradient(600px 420px at 8% -5%, rgba(34,197,94,0.16), transparent 65%),
+    radial-gradient(560px 420px at 100% 12%, rgba(139,92,246,0.14), transparent 65%),
+    radial-gradient(640px 460px at 50% 112%, rgba(45,212,191,0.10), transparent 65%);
+}
+
+html .glass{
+  background:rgba(255,255,255,0.58);
+  backdrop-filter:blur(18px) saturate(165%);
+  -webkit-backdrop-filter:blur(18px) saturate(165%);
+  border:1px solid rgba(255,255,255,0.75);
+  box-shadow:0 8px 32px rgba(31,38,135,0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+}
+html[data-theme="dark"] .glass, html[data-theme="ash"] .glass{
+  background:rgba(255,255,255,0.055);
+  border:1px solid rgba(255,255,255,0.11);
+  box-shadow:0 8px 32px rgba(0,0,0,0.38), inset 0 1px 0 rgba(255,255,255,0.08);
+}
+
+/* Modals and floating panels */
+html .modal, html .modal-box, html .void-card-glass{
+  background:rgba(255,255,255,0.78);
+  backdrop-filter:blur(24px) saturate(165%);
+  -webkit-backdrop-filter:blur(24px) saturate(165%);
+  border:1px solid rgba(255,255,255,0.8);
+  box-shadow:0 24px 70px rgba(31,38,135,0.18), inset 0 1px 0 rgba(255,255,255,0.9);
+}
+html[data-theme="dark"] .modal, html[data-theme="ash"] .modal{
+  background:rgba(24,28,34,0.78); border:1px solid rgba(255,255,255,0.12);
+  box-shadow:0 24px 70px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.08);
+}
+html .search-dropdown, html .dd, html .prodsearch-panel, html .f7-panel, html .hold-panel,
+html .notif-dropdown, html .profile-dropdown, html .theme-menu, html .adjust-menu{
+  background:rgba(255,255,255,0.86);
+  backdrop-filter:blur(20px) saturate(160%);
+  -webkit-backdrop-filter:blur(20px) saturate(160%);
+  border:1px solid rgba(255,255,255,0.8);
+}
+html[data-theme="dark"] .search-dropdown, html[data-theme="dark"] .dd, html[data-theme="dark"] .prodsearch-panel,
+html[data-theme="dark"] .f7-panel, html[data-theme="dark"] .hold-panel, html[data-theme="dark"] .notif-dropdown,
+html[data-theme="dark"] .profile-dropdown, html[data-theme="dark"] .theme-menu, html[data-theme="dark"] .adjust-menu,
+html[data-theme="ash"] .search-dropdown, html[data-theme="ash"] .dd, html[data-theme="ash"] .prodsearch-panel,
+html[data-theme="ash"] .f7-panel, html[data-theme="ash"] .hold-panel, html[data-theme="ash"] .notif-dropdown,
+html[data-theme="ash"] .profile-dropdown, html[data-theme="ash"] .theme-menu, html[data-theme="ash"] .adjust-menu{
+  background:rgba(24,28,34,0.88); border:1px solid rgba(255,255,255,0.12);
+}
+
+/* Sidebar drawer and cart bar get the same frosted treatment */
+html .app-sidebar{
+  background:rgba(255,255,255,0.72);
+  backdrop-filter:blur(22px) saturate(160%); -webkit-backdrop-filter:blur(22px) saturate(160%);
+}
+html[data-theme="dark"] .app-sidebar, html[data-theme="ash"] .app-sidebar{ background:rgba(20,24,30,0.78); }
+html .cart-bar{ backdrop-filter:blur(20px) saturate(160%); -webkit-backdrop-filter:blur(20px) saturate(160%); }
+
+/* Forms: soft translucent fields with a clear focus ring */
+html input:not([type="checkbox"]):not([type="radio"]), html select, html textarea{
+  background-color:rgba(255,255,255,0.5);
+  border-color:rgba(127,127,127,0.25);
+  transition:border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+}
+html input:not([type="checkbox"]):not([type="radio"]):focus, html select:focus, html textarea:focus{
+  box-shadow:0 0 0 3px rgba(34,197,94,0.18);
+  background-color:rgba(255,255,255,0.8);
+}
+html[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]), html[data-theme="ash"] input:not([type="checkbox"]):not([type="radio"]),
+html[data-theme="dark"] select, html[data-theme="ash"] select, html[data-theme="dark"] textarea, html[data-theme="ash"] textarea{
+  background-color:rgba(255,255,255,0.06); border-color:rgba(255,255,255,0.12);
+}
+html[data-theme="dark"] input:focus, html[data-theme="ash"] input:focus, html[data-theme="dark"] select:focus, html[data-theme="ash"] select:focus{
+  background-color:rgba(255,255,255,0.1);
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+  html .glass{ background:var(--card); }
+  html .modal{ background:var(--card); }
+}
